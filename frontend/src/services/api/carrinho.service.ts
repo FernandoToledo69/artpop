@@ -2,6 +2,7 @@ import type { AuthUser } from '../../types/auth';
 import { Product } from '../../types/produto';
 import { isProductOwner, readCatalogProducts } from './produtos.service';
 import { getUserScopedStorageKey } from './user-storage';
+import { apiFetch, isApiConfigured } from './client';
 
 const CART_STORAGE_KEY = 'origem:cart';
 const SHIPPING_SELECTION_KEY = 'origem:shipping-selection';
@@ -50,9 +51,18 @@ export function readCart(): CartItem[] {
 	}
 }
 
+export async function fetchCart(): Promise<CartItem[]> {
+	if (!isApiConfigured()) return readCart();
+	return apiFetch<CartItem[]>('/api/carrinho');
+}
+
+function notifyCartUpdated(): void {
+	if (typeof window !== 'undefined') window.dispatchEvent(new Event('cart-updated'));
+}
+
 function saveCart(items: CartItem[]): CartItem[] {
 	localStorage.setItem(getUserScopedStorageKey(CART_STORAGE_KEY), JSON.stringify(items));
-	window.dispatchEvent(new Event('cart-updated'));
+	notifyCartUpdated();
 	return items;
 }
 
@@ -91,13 +101,51 @@ export function addToCart(product: Product, currentUser: AuthUser | null, quanti
 	}]);
 }
 
+export async function addProductToCart(product: Product, currentUser: AuthUser | null, quantityToAdd: number = 1): Promise<CartItem[]> {
+	if (!isApiConfigured()) return addToCart(product, currentUser, quantityToAdd);
+	if (!currentUser) throw new Error('Entre na sua conta para adicionar uma obra ao carrinho.');
+	if (quantityToAdd <= 0) return fetchCart();
+
+	const items = await fetchCart();
+	const currentProduct = await apiFetch<Product>(`/api/produtos/${encodeURIComponent(product.id)}`);
+	if (isProductOwner(currentProduct, currentUser) || currentProduct.stock <= 0) return items;
+	const existingItem = items.find((item) => item.id === currentProduct.id);
+	const quantity = Math.min((existingItem?.quantity ?? 0) + quantityToAdd, currentProduct.stock);
+	await apiFetch<void>(`/api/carrinho/${encodeURIComponent(currentProduct.id)}`, {
+		method: 'PUT',
+		body: JSON.stringify({ quantity }),
+	});
+	notifyCartUpdated();
+	return fetchCart();
+}
+
 export function updateCartItemQuantity(productId: string, quantity: number): CartItem[] {
 	const items = readCart().map((item) => item.id === productId ? { ...item, quantity: Math.max(1, Math.min(quantity, item.stock)) } : item);
 	return saveCart(items);
 }
 
+export async function saveCartItemQuantity(productId: string, quantity: number): Promise<CartItem[]> {
+	if (!isApiConfigured()) return updateCartItemQuantity(productId, quantity);
+	const items = await fetchCart();
+	const item = items.find((cartItem) => cartItem.id === productId);
+	if (!item) throw new Error('Esta obra não está mais no carrinho.');
+	await apiFetch<void>(`/api/carrinho/${encodeURIComponent(productId)}`, {
+		method: 'PUT',
+		body: JSON.stringify({ quantity: Math.max(1, Math.min(quantity, item.stock)) }),
+	});
+	notifyCartUpdated();
+	return fetchCart();
+}
+
 export function removeFromCart(productId: string): CartItem[] {
 	return saveCart(readCart().filter((item) => item.id !== productId));
+}
+
+export async function removeCartItem(productId: string): Promise<CartItem[]> {
+	if (!isApiConfigured()) return removeFromCart(productId);
+	await apiFetch<void>(`/api/carrinho/${encodeURIComponent(productId)}`, { method: 'DELETE' });
+	notifyCartUpdated();
+	return fetchCart();
 }
 
 export type ShippingMethod = 'PAC' | 'SEDEX';

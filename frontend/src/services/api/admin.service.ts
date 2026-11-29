@@ -1,7 +1,7 @@
 import { Product } from '../../types/produto';
 import { readProducts } from './produtos.service';
-import { Order, readAllOrders, updateOrderStatus as updateStoredOrderStatus } from './pedidos.service';
-import { readArtisans } from './artesoes.service';
+import { fetchOrders, Order, readAllOrders, updateOrderStatus as updateStoredOrderStatus, updateOrderStatusRemotely } from './pedidos.service';
+import { fetchPublicArtisans, readArtisans } from './artesoes.service';
 import { demoProducts } from '../../mocks/products';
 import { apiFetch, isApiConfigured } from './client';
 
@@ -23,9 +23,24 @@ export function readAdminSnapshot(): AdminSnapshot {
   return { products: [...demoProducts, ...readProducts().filter((product) => !demoProducts.some((demo) => demo.id === product.id))], orders: readAllOrders(), artisans: readArtisans() };
 }
 
+export async function fetchAdminSnapshot(): Promise<AdminSnapshot> {
+  if (!isApiConfigured()) return readAdminSnapshot();
+  const [products, orders, artisans] = await Promise.all([
+    apiFetch<Product[]>('/api/produtos'),
+    fetchOrders(),
+    fetchPublicArtisans(),
+  ]);
+  return { products, orders, artisans };
+}
+
 export function updateOrderStatus(orderId: string, status: Order['status']): Order[] {
   updateStoredOrderStatus(orderId, status);
   return readAllOrders();
+}
+
+export async function saveAdminOrderStatus(orderId: string, status: Order['status']): Promise<Order[]> {
+  if (!isApiConfigured()) return updateOrderStatus(orderId, status);
+  return updateOrderStatusRemotely(orderId, status);
 }
 
 export async function fetchPendingArtisans(): Promise<PendingArtisan[]> {

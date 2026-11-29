@@ -33,6 +33,22 @@ const catalogImages: Record<string, string> = {
 };
 
 export async function createProduct(draft: ProductDraft, artisanId?: string): Promise<Product> {
+  if (isApiConfigured()) {
+    const payload = {
+      ...draft,
+      price: Number(draft.price),
+      stock: Number(draft.stock),
+      weightKg: Number(draft.weightKg),
+      lengthCm: Number(draft.lengthCm),
+      widthCm: Number(draft.widthCm),
+      heightCm: Number(draft.heightCm),
+    };
+    return apiFetch<Product>('/api/produtos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   const artisanProfile = readArtisanProfile();
   const product: Product = {
     ...draft,
@@ -110,6 +126,49 @@ export function readCatalogProducts(): Product[] {
 export async function fetchCatalogProducts(): Promise<Product[]> {
   if (!isApiConfigured()) return readCatalogProducts();
   return apiFetch<Product[]>('/api/produtos');
+}
+
+export async function fetchArtisanProducts(artisanId: string): Promise<Product[]> {
+  if (!isApiConfigured()) return readProducts().filter((product) => product.artisanId === artisanId);
+  const products = await apiFetch<Product[]>('/api/produtos');
+  return products.filter((product) => product.artisanId === artisanId);
+}
+
+export async function saveProductChanges(productId: string, updates: ProductDraft, fallbackProduct?: Product): Promise<Product | null> {
+  if (!isApiConfigured()) return updateProduct(productId, updates, fallbackProduct);
+  const shippingEstimated = fallbackProduct?.shippingMeasurementsEstimated
+    ? shippingMeasurementFields.every((field) => Number(updates[field]) === fallbackProduct[field])
+    : undefined;
+  const payload = {
+    ...updates,
+    price: Number(updates.price),
+    stock: Number(updates.stock),
+    weightKg: Number(updates.weightKg),
+    lengthCm: Number(updates.lengthCm),
+    widthCm: Number(updates.widthCm),
+    heightCm: Number(updates.heightCm),
+    ...(shippingEstimated !== undefined ? { shippingEstimated } : {}),
+  };
+  return apiFetch<Product>(`/api/produtos/${encodeURIComponent(productId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function saveProductStock(productId: string, stock: number, fallbackProduct?: Product): Promise<Product | null> {
+  if (!isApiConfigured()) return updateProductStock(productId, stock, fallbackProduct);
+  return apiFetch<Product>(`/api/produtos/${encodeURIComponent(productId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ stock }),
+  });
+}
+
+export async function removeProduct(productId: string): Promise<void> {
+  if (!isApiConfigured()) {
+    deleteProduct(productId);
+    return;
+  }
+  await apiFetch<void>(`/api/produtos/${encodeURIComponent(productId)}`, { method: 'DELETE' });
 }
 
 export function isProductOwner(product: Product, user: AuthUser | null): boolean {

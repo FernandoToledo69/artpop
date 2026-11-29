@@ -2,7 +2,7 @@
 
 ## 1. Objetivo
 
-A Fake API permite que o frontend funcione antes da implementação do backend. Ela mantém contratos de dados e funções organizadas por domínio, mas usa `localStorage`, dados mockados e cálculos locais em vez de endpoints HTTP.
+A Fake API é o modo local do frontend quando `NEXT_PUBLIC_API_URL` não está configurada. Com a variável definida, os services usam os endpoints reais para os fluxos já integrados; alguns recursos ainda usam `localStorage`, mocks ou cálculos locais.
 
 A implementação está em `frontend/src/services/api/`.
 
@@ -11,10 +11,10 @@ A implementação está em `frontend/src/services/api/`.
 ## 2. Princípios atuais
 
 - Os componentes consomem services, não acessam diretamente os mocks de produtos quando existe um service equivalente.
-- O catálogo inicial combina `demoProducts` com produtos publicados no navegador.
-- Os dados persistidos pertencem ao navegador e não são compartilhados entre usuários ou dispositivos.
+- No modo local, o catálogo combina `demoProducts` com produtos publicados no navegador.
+- No modo local, os dados persistidos pertencem ao navegador e não são compartilhados entre usuários ou dispositivos.
 - Eventos customizados, como `cart-updated` e `auth-updated`, atualizam componentes que dependem de carrinho ou sessão.
-- A autenticação de checkout é validada tanto na interface quanto em `createOrder`.
+- Com a API configurada, o backend é a fonte de verdade para catálogo, anúncios, estoque, carrinho, pedidos e curadoria.
 
 ## 3. Persistência local
 
@@ -84,7 +84,7 @@ Operações atuais:
 - `readArtisanById(id)` consulta o perfil público e suas obras.
 - `readRelatedProducts(product, limit)` retorna produtos relacionados por categoria e técnica.
 
-O perfil atual é derivado de mocks, produtos e perfil local. No backend real, artesão e produto devem possuir relacionamentos persistidos por IDs, sem depender do nome ou município.
+No modo local, o perfil é derivado de mocks, produtos e perfil local. Com a API configurada, a listagem e o relacionamento entre artesão e produto usam IDs persistidos pelo backend.
 
 ### 4.3 Autenticação
 
@@ -129,9 +129,9 @@ Operações atuais:
 - `saveShippingSelection(option)`
 - `readShippingSelection()`
 
-O visitante pode navegar e montar o carrinho sem login. A autenticação só é exigida ao entrar no checkout ou finalizar a compra.
+No modo local, o visitante pode navegar e montar o carrinho sem login. Com a API configurada, as operações de carrinho exigem usuário autenticado, de acordo com as rotas do backend.
 
-A cotação de frete é simulada com base nos dois primeiros dígitos do CEP e no peso tarifável do carrinho (o maior entre o peso total e o peso cúbico, calculado a partir das dimensões de envio). Retorna PAC e Sedex com preço e prazo estimados; o total exibido soma a opção escolhida ao subtotal após descontos. Os campos de envio são obrigatórios ao anunciar ou editar uma obra. Ao ler anúncios antigos sem medidas, a Fake API os completa com estimativas por categoria, persiste os valores e os sinaliza para revisão pelo artesão; estes valores não substituem a pesagem e medição reais da embalagem. No backend real, o cálculo deve consultar uma transportadora ou regra de frete configurada no servidor.
+A cotação de frete continua simulada no frontend com base nos dois primeiros dígitos do CEP e no peso tarifável do carrinho. Retorna PAC e Sedex com preço e prazo estimados; o backend recebe a opção escolhida no checkout, mas ainda não calcula a cotação com uma transportadora ou regra de servidor. Os campos de envio são obrigatórios ao anunciar ou editar uma obra. Ao ler anúncios antigos sem medidas, o modo local os completa com estimativas por categoria e os sinaliza para revisão pelo artesão.
 
 ### 4.5 Pedidos e pagamentos
 
@@ -219,82 +219,43 @@ sequenceDiagram
   F->>F: Valida sessão, reduz estoque e limpa carrinho
 ```
 
-## 6. Substituição pelo backend real
+## 6. Integração com o backend real
 
-A substituição deve preservar os contratos usados pelos componentes. A recomendação é manter os mesmos nomes de funções nos services e trocar apenas a implementação interna de `localStorage` por chamadas HTTP.
+Os services mantêm o modo Fake API como fallback e selecionam chamadas HTTP quando `NEXT_PUBLIC_API_URL` está configurada.
 
 ### 6.1 Cliente HTTP
 
-Implementar `frontend/src/services/api/client.ts`:
+O cliente implementado em `frontend/src/services/api/client.ts` envia o JWT como Bearer, usa cookies de refresh, tenta renovar a sessão em respostas `401` e propaga erros HTTP para a interface. O endereço da API deve apontar para o backend; não configure o frontend para acessar o PostgreSQL.
 
-```ts
-const API_URL = process.env.NEXT_PUBLIC_API_URL!;
+### 6.2 Mapeamento atual de endpoints
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-    credentials: 'include',
-  });
-  if (!response.ok) throw new Error(await response.text());
-  return response.json() as Promise<T>;
-}
-```
-
-O frontend deve continuar chamando, por exemplo, `readCatalogProducts()`, enquanto o service passa a chamar `GET /products`.
-
-### 6.2 Mapeamento recomendado de endpoints
-
-| Função atual | Endpoint futuro | Acesso |
+| Fluxo | Endpoint | Acesso |
 | --- | --- | --- |
-| `readCatalogProducts` | `GET /api/products` | Público |
-| `createProduct` | `POST /api/products` | Artesão autenticado |
-| `updateProduct` | `PATCH /api/products/:id` | Dono ou admin |
-| `updateProductStock` | `PATCH /api/products/:id/stock` | Dono ou admin |
-| `readArtisans` | `GET /api/artisans` | Público |
-| `readArtisanById` | `GET /api/artisans/:id` | Público |
-| `readRelatedProducts` | `GET /api/products/:id/related` | Público |
-| `register` | `POST /api/auth/register` | Público |
-| `login` | `POST /api/auth/login` | Público |
-| `getCurrentUser` | `GET /api/auth/me` | Autenticado |
-| `logout` | `POST /api/auth/logout` | Autenticado |
-| `readCart` | `GET /api/cart` | Autenticado ou sessão anônima |
-| `addToCart` | `POST /api/cart/items` | Autenticado ou sessão anônima |
-| `updateCartItemQuantity` | `PATCH /api/cart/items/:id` | Dono do carrinho |
-| `removeFromCart` | `DELETE /api/cart/items/:id` | Dono do carrinho |
-| `calculateShipping` | `POST /api/shipping/quote` | Público ou checkout |
-| `createOrder` | `POST /api/orders` | Autenticado |
-| `readOrders` | `GET /api/orders` | Comprador ou admin |
-| `cancelOrder` | `POST /api/orders/:id/cancel` | Comprador autorizado |
-| `updateOrderStatus` | `PATCH /api/orders/:id/status` | Artesão ou admin |
-| `tokenizeCard` | Gateway de pagamento no servidor | Nunca expor segredo no frontend |
-| Pix | `POST /api/payments/pix` | Autenticado |
-| Favoritos | `GET/PUT /api/favorites` | Autenticado |
-| `readAdminSnapshot` | `GET /api/admin/overview` | Admin |
+| Catálogo e anúncios | `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | Público; escrita por artesão/proprietário |
+| Artesãos e perfil | `GET /api/artesaos`, `GET /api/artesaos/:id`, `GET /api/usuarios/perfil`, `PATCH /api/artesaos/perfil` | Público ou autenticado |
+| Carrinho | `GET/DELETE /api/carrinho`, `PUT/DELETE /api/carrinho/:productId` | Usuário autenticado |
+| Pedidos do comprador | `POST /api/pedidos/checkout`, `GET /api/pedidos`, `PATCH /api/pedidos/:id/status` | Comprador autenticado |
+| Pedidos do artesão | `GET /api/pedidos/artesao`, `PATCH /api/pedidos/:id/status` | Artesão autenticado e proprietário |
+| Painel administrativo | `/api/produtos`, `/api/pedidos`, `/api/artesaos`, `/api/admin/*` | Admin autenticado |
+| Recomendações | `GET /api/recomendacoes` | Público |
 
-### 6.3 Autenticação e autorização reais
+Favoritos, cotação de frete e métodos de pagamento continuam locais ou simulados. O perfil público do artesão é sincronizado com a API; endereço, número e complemento ainda são mantidos apenas no navegador.
 
-1. Criar usuários no banco com senha usando Argon2id ou bcrypt, nunca SHA-256 simples.
-2. Usar cookie de sessão `HttpOnly`, `Secure` e `SameSite` ou tokens de curta duração com rotação.
-3. Validar o usuário no servidor em todas as operações privadas.
-4. Aplicar autorização por papel e propriedade do recurso.
-5. Implementar recuperação de senha, revogação de sessão e MFA quando necessário.
-6. Aplicar rate limiting no login e nos endpoints sensíveis.
+### 6.3 Autenticação e autorização
+
+O backend usa senha com hash, JWT de acesso, refresh token em cookie `HttpOnly` e autorização por papel/propriedade. Recuperação de senha, MFA e gateway de pagamento não estão implementados; consulte [`api.md`](./api.md) para o contrato atual.
 
 ### 6.4 Pedidos e estoque
 
-A criação do pedido deve ser uma transação no banco:
+A criação do pedido já revalida preços e estoque no servidor e grava pedido e itens em transação:
 
 1. Validar sessão e itens.
 2. Reconsultar preços e estoque no servidor.
 3. Reservar ou baixar estoque atomicamente.
 4. Calcular frete e total no servidor.
-5. Criar o pedido e seus itens.
-6. Criar a cobrança no gateway.
-7. Confirmar o pedido por webhook do provedor de pagamento.
-8. Liberar ou devolver estoque em cancelamentos e falhas.
+5. Criar o pedido e seus itens e limpar o carrinho.
 
-O frontend nunca deve enviar o total como fonte confiável.
+O desconto é recalculado no backend. O frete e o meio de pagamento ainda são simulados; não há cobrança por gateway, webhook nem devolução automática de estoque ao cancelar.
 
 ### 6.5 Dados pessoais e LGPD
 
@@ -305,26 +266,18 @@ O frontend nunca deve enviar o total como fonte confiável.
 - Registrar auditoria de acesso a dados sensíveis.
 - Configurar backups, controle de acesso e política de retenção.
 
-### 6.6 Migração incremental
+### 6.6 Próximos passos
 
-1. Criar os endpoints e manter a Fake API funcionando por uma flag de configuração.
-2. Implementar `client.ts` e testes de contrato.
-3. Migrar primeiro catálogo, artesãos e recomendações.
-4. Migrar autenticação e sessão.
-5. Migrar carrinho e frete.
-6. Migrar pedidos, estoque e pagamentos.
-7. Migrar favoritos e administração.
-8. Remover `localStorage` de dados de negócio após validar todos os fluxos.
-9. Manter apenas cache local não sensível, se necessário.
-
-Durante a transição, os componentes não devem ser alterados para conhecer detalhes de HTTP. Essa responsabilidade permanece nos services.
+1. Persistir endereço do artesão no backend e decidir o modelo de endereço de entrega.
+2. Substituir cotação de frete e pagamento simulados por integrações de servidor.
+3. Migrar favoritos e outros dados de negócio restantes.
+4. Adicionar cache ou processamento assíncrono somente quando houver requisito e evidência de uso.
 
 ## 7. Limitações conhecidas
 
-- Não há endpoints HTTP no backend atual.
+- Os fluxos integrados dependem do PostgreSQL e da configuração da API.
 - `localStorage` não oferece isolamento, criptografia ou sincronização entre dispositivos.
-- O QR Code Pix depende de um serviço externo no protótipo.
-- Os cupons ainda são locais e fictícios; a validação definitiva deverá ocorrer no backend.
-- Não há gateway de pagamento real.
-- Não há garantia de concorrência ou reserva de estoque entre usuários.
+- O QR Code Pix depende de um serviço externo e não representa uma cobrança.
+- O token de pagamento e o frete são simulados; não há gateway nem transportadora real.
+- Endereço do artesão, favoritos e dados do perfil de pagamento permanecem locais.
 - A Fake API não substitui controles de segurança, LGPD e auditoria de produção.

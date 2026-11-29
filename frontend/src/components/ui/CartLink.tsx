@@ -1,13 +1,28 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { readCart } from '../../services/api/carrinho.service';
+import { fetchCart } from '../../services/api/carrinho.service';
+import { getCurrentUser } from '../../services/api/auth.service';
 
 export default function CartLink() {
 	const [itemCount, setItemCount] = useState(0);
 
 	useEffect(() => {
-		const updateCount = () => setItemCount(readCart().reduce((total, item) => total + item.quantity, 0));
+		let latestRequest = 0;
+		const updateCount = () => {
+			const requestId = ++latestRequest;
+			if (!getCurrentUser()) {
+				setItemCount(0);
+				return;
+			}
+			fetchCart()
+				.then((items) => {
+					if (requestId === latestRequest) setItemCount(items.reduce((total, item) => total + item.quantity, 0));
+				})
+				.catch((error: unknown) => {
+					console.error('Failed to update cart count:', error);
+				});
+		};
 		updateCount();
 		window.addEventListener('cart-updated', updateCount);
 		window.addEventListener('auth-updated', updateCount);

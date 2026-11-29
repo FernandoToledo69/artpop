@@ -15,21 +15,28 @@ const statusMap: Record<string, 'PENDING' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED
   'Cancelado': 'CANCELLED',
 };
 
-function mapOrder(order: any) {
+function mapOrder(order: any, artisanView = false) {
+  const orderSubtotal = Number(order.subtotal);
+  const subtotal = artisanView
+    ? order.items.reduce((total: number, item: any) => total + Number(item.price) * item.quantity, 0)
+    : orderSubtotal;
+  const discount = artisanView && orderSubtotal > 0
+    ? Math.round((Number(order.discount) * subtotal / orderSubtotal) * 100) / 100
+    : Number(order.discount);
   return {
     id: order.id,
     number: order.number,
     createdAt: order.createdAt.toISOString(),
     status: Object.entries(statusMap).find(([, value]) => value === order.status)?.[0] ?? 'Pendente',
-    total: Number(order.subtotal) - Number(order.discount) + Number(order.shipping),
-    subtotal: Number(order.subtotal),
-    discount: Number(order.discount),
-    shipping: order.shippingName ? {
+    total: subtotal - discount + (artisanView ? 0 : Number(order.shipping)),
+    subtotal,
+    discount,
+    shipping: !artisanView && order.shippingName ? {
       name: order.shippingName,
       price: Number(order.shipping),
       deliveryTime: order.deliveryTime,
     } : undefined,
-    payment: { brand: order.paymentBrand, last4: order.paymentLast4 },
+    payment: artisanView ? { brand: 'Cartão', last4: '' } : { brand: order.paymentBrand, last4: order.paymentLast4 },
     items: order.items.map((item: any) => ({
       id: item.productId,
       title: item.title,
@@ -46,7 +53,7 @@ orderRoutes.get('/', async (req, res, next) => {
       include: { items: true },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(orders.map(mapOrder));
+    res.json(orders.map((order) => mapOrder(order)));
   } catch (error) {
     next(error);
   }
@@ -63,6 +70,21 @@ const checkoutSchema = z.object({
     brand: z.enum(['Visa', 'Mastercard', 'Elo', 'Cartão', 'Pix']),
     last4: z.string(),
   }),
+});
+
+orderRoutes.get('/artesao', roleMiddleware('ARTISAN'), async (req, res, next) => {
+  try {
+    const artisan = await prisma.artisan.findUnique({ where: { userId: req.auth!.sub } });
+    if (!artisan) throw new AppError(404, 'Perfil de artesão não encontrado.');
+    const orders = await prisma.order.findMany({
+      where: { items: { some: { product: { artisanId: artisan.id } } } },
+      include: { items: { where: { product: { artisanId: artisan.id } } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(orders.map((order) => mapOrder(order, true)));
+  } catch (error) {
+    next(error);
+  }
 });
 
 orderRoutes.post('/checkout', async (req, res, next) => {
@@ -90,6 +112,7 @@ orderRoutes.post('/checkout', async (req, res, next) => {
         ARTPOP10: 0.10,
         BEMVINDO15: 0.15,
         FEITOAMANO20: 0.20,
+        FRETEGRATIS: 0.05,
         CULTURA25: 0.25,
       };
       const discount = data.couponCode && couponDiscounts[data.couponCode.toUpperCase()]

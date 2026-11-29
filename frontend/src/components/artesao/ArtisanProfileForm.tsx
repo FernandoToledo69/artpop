@@ -1,12 +1,14 @@
 'use client';
 
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
-import { formatPhone, readArtisanProfile, updateArtisanProfile } from '../../services/api/usuarios.service';
+import { fetchArtisanProfile, formatPhone, readArtisanProfile, saveArtisanProfile } from '../../services/api/usuarios.service';
 import { ArtisanProfile } from '../../types/usuario';
 
 export default function ArtisanProfileForm() {
   const [profile, setProfile] = useState<ArtisanProfile>(readArtisanProfile);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [cropSource, setCropSource] = useState('');
   const [cropZoom, setCropZoom] = useState(1);
   const [cropOffsetX, setCropOffsetX] = useState(0);
@@ -14,7 +16,13 @@ export default function ArtisanProfileForm() {
   const [dragStartOffsetX, setDragStartOffsetX] = useState(0);
 
   useEffect(() => {
-    setProfile(readArtisanProfile());
+    let active = true;
+    fetchArtisanProfile()
+      .then((savedProfile) => { if (active) setProfile(savedProfile); })
+      .catch((error: unknown) => {
+        if (active) setSaveError(error instanceof Error ? error.message : 'Não foi possível carregar o perfil.');
+      });
+    return () => { active = false; };
   }, []);
 
   function updateField(field: keyof ArtisanProfile, value: string) {
@@ -22,11 +30,19 @@ export default function ArtisanProfileForm() {
     setShowSuccessModal(false);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    updateArtisanProfile(profile);
-    window.dispatchEvent(new Event('profile-updated'));
-    setShowSuccessModal(true);
+    setIsSaving(true);
+    setSaveError('');
+    try {
+      const savedProfile = await saveArtisanProfile(profile);
+      setProfile(savedProfile);
+      setShowSuccessModal(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Não foi possível salvar o perfil.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   function handleAvatarChange(event: ChangeEvent<HTMLInputElement>) {
@@ -82,7 +98,8 @@ export default function ArtisanProfileForm() {
         <label className="field">Cidade<input value={profile.city} onChange={(event) => updateField('city', event.target.value)} /></label>
         <label className="field">Estado<input maxLength={2} value={profile.state} onChange={(event) => updateField('state', event.target.value.toUpperCase())} placeholder="UF" /></label>
       </div>
-      <div className="profile-form-footer"><p>As alterações aparecem no seu perfil público após salvar.</p><button type="submit">Salvar alterações</button></div>
+      <div className="profile-form-footer"><p>As alterações aparecem no seu perfil público após salvar.</p><button type="submit" disabled={isSaving}>{isSaving ? 'Salvando...' : 'Salvar alterações'}</button></div>
+      {saveError && <p className="error" role="alert">{saveError}</p>}
       {showSuccessModal && <div className="announcement-success-backdrop" role="presentation"><section className="announcement-success-modal" role="dialog" aria-modal="true" aria-labelledby="profile-success-title"><h2 id="profile-success-title">Cadastro atualizado</h2><p>Seus dados e sua foto de perfil foram atualizados com sucesso.</p><button className="announcement-success-link" type="button" onClick={() => setShowSuccessModal(false)}>Entendi</button></section></div>}
       {cropSource && <div className="crop-modal-backdrop" role="presentation"><section className="crop-modal" role="dialog" aria-modal="true" aria-labelledby="crop-title"><div className="crop-modal-heading"><div><p className="eyebrow">FOTO DO PERFIL</p><h2 id="crop-title">Ajuste sua imagem</h2><p>Arraste a imagem para os lados e recorte no formato quadrado.</p></div><button className="crop-close" type="button" onClick={() => setCropSource('')} aria-label="Cancelar recorte">×</button></div><div className="crop-preview" onPointerDown={startDragging} onPointerMove={dragImage} onPointerUp={stopDragging} onPointerCancel={stopDragging}><img src={cropSource} alt="Prévia para recorte" style={{ transform: `translateX(${cropOffsetX}px) scale(${cropZoom})` }} /></div><label className="crop-zoom">Zoom<input type="range" min="1" max="2.5" step=".1" value={cropZoom} onChange={(event) => setCropZoom(Number(event.target.value))} /></label><div className="crop-modal-actions"><button type="button" className="crop-cancel" onClick={() => setCropSource('')}>Cancelar</button><button type="button" onClick={confirmCrop}>Usar esta foto</button></div></section></div>}
     </form>

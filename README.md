@@ -8,7 +8,7 @@ O artpop organiza em uma vitrine digital obras autorais de diferentes categorias
 
 A aplicação resolve o problema da pouca visibilidade de pequenos produtores e da dificuldade de encontrar arte local em um único lugar. Ao reunir catálogo, contexto sobre a peça e informações do artesão, o projeto facilita a descoberta e valoriza o trabalho manual.
 
-> **Estado atual:** o frontend mantém compatibilidade com a Fake API durante o desenvolvimento, enquanto o backend REST com PostgreSQL, Prisma e autenticação JWT já possui implementação executável. A integração final depende da configuração do banco e das variáveis de ambiente.
+> **Estado atual:** com `NEXT_PUBLIC_API_URL` configurada, o frontend usa o backend REST para catálogo, perfis de artesãos, anúncios, estoque, carrinho, pedidos e administração. Sem essa variável, mantém o modo Fake API local. O uso do backend depende também do PostgreSQL e das variáveis de ambiente do servidor; pagamentos e cotações de frete continuam simulados.
 
 ## Integrantes
 
@@ -37,16 +37,17 @@ Disciplinas ministradas pelo Professor David Cunha.
 - TypeScript 5.6.3
 - CSS global próprio e App Router do Next.js
 
-### Persistência e experiência atual
+### Backend e modo local
 
-- `localStorage` do navegador para armazenar perfil do artesão, obras publicadas e carrinho durante o protótipo.
+- Backend Express, Prisma e PostgreSQL para os fluxos integrados quando a URL da API está configurada.
+- `localStorage` para dados do modo Fake API e recursos ainda não integrados, como favoritos, cotação de frete e perfil de pagamento simulado.
 - Dados mockados para demonstrar o catálogo inicial.
 - `FileReader` para transformar imagens selecionadas em Data URLs no navegador.
-- Fake API de autenticação, pedidos, pagamentos, artesãos, recomendações e administração.
+- Fake API como alternativa local para autenticação, catálogo, perfil, carrinho e pedidos.
 
-### Estrutura prevista
+### Backend
 
-O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel e documentação OpenAPI. Cache, filas e integrações externas continuam opcionais e não são requisitos básicos desta entrega.
+O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel e documentação OpenAPI. Cache, filas, gateway de pagamento e integração real de frete ainda não fazem parte dos fluxos implementados.
 
 ## Como executar localmente
 
@@ -88,12 +89,12 @@ A API ficará disponível em `http://localhost:3333`. O PostgreSQL pode ser inic
 
 ## Variáveis de ambiente
 
-O protótipo frontend não exige variáveis de ambiente: os dados são mockados ou armazenados localmente no navegador.
+Para executar em modo local, o frontend não exige variáveis de ambiente. Para usar os fluxos integrados, configure `NEXT_PUBLIC_API_URL` no ambiente do frontend e as variáveis do backend.
 
 O arquivo [`.env.example`](.env.example) registra a configuração opcional que poderá ser usada quando a API for implementada:
 
 ```dotenv
-# URL base da API. Não é necessária no protótipo atual.
+# URL base da API. Sem ela, o frontend usa o modo Fake API local.
 NEXT_PUBLIC_API_URL=http://localhost:3333
 ```
 
@@ -103,7 +104,7 @@ Para usar o arquivo localmente, copie-o para `.env.local` dentro de `frontend/`:
 copy ..\.env.example .env.local
 ```
 
-No PowerShell, o mesmo comando pode ser executado a partir do diretório `frontend`. Com `NEXT_PUBLIC_API_URL` configurada, a seção de recomendações na página de produto consulta a API REST. Sem ela, o protótipo continua usando os dados locais.
+No PowerShell, o mesmo comando pode ser executado a partir do diretório `frontend`. Com `NEXT_PUBLIC_API_URL` configurada, catálogo, artesãos, anúncios, estoque, perfil de artesão, carrinho, checkout, pedidos e painel administrativo usam a API. Sem ela, o frontend mantém o modo local. Frete, favoritos e pagamento continuam simulados.
 
 Para a fila de curadoria, configure `NEXT_PUBLIC_API_URL` no frontend e os parâmetros `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM` no `backend/.env`. A aprovação exige autenticação administrativa; a reprovação só é concluída depois que o e-mail de justificativa é enviado.
 
@@ -184,7 +185,7 @@ Para a fila de curadoria, configure `NEXT_PUBLIC_API_URL` no frontend e os parâ
 - Página 404 personalizada com mensagem amigável e ilustração do cacto, no lugar da tela genérica de erro.
 - Breadcrumbs nas páginas internas para facilitar a navegação.
 - Layout responsivo: funciona em desktop e mobile.
-- Painel administrativo com estrutura inicial de rotas.
+- Painel administrativo integrado ao catálogo, pedidos e fila de curadoria do backend.
 - Cabeçalho público com `Entrar`, `Cadastrar-se` e `Carrinho` para visitantes.
 - Cabeçalho mínimo, centralizado e sem rodapé nas páginas de login e cadastro.
 - Indicadores de desenvolvimento do Next.js não fazem parte do deploy de produção.
@@ -192,19 +193,19 @@ Para a fila de curadoria, configure `NEXT_PUBLIC_API_URL` no frontend e os parâ
 ### Estrutura de dados (Fake API)
 
 - Camada de `services` organizada por domínio em `src/services/api/`:
-  - `produtos.service.ts` — CRUD de obras via `localStorage`.
-  - `carrinho.service.ts` — Leitura, adição, remoção e atualização de itens do carrinho.
-  - `usuarios.service.ts` — Leitura e atualização do perfil do artesão.
+  - `produtos.service.ts` — CRUD de obras via API ou `localStorage`.
+  - `carrinho.service.ts` — Leitura, adição, remoção e atualização de itens via API ou fallback local.
+  - `usuarios.service.ts` — Leitura e atualização do perfil do artesão via API ou fallback local.
   - `favoritos.service.ts` — Controle de aplausos/favoritos.
   - `auth.service.ts` — Cadastro, login, logout, expiração de sessão e limitação de tentativas.
   - `pedidos.service.ts` — Pedidos, tokenização simulada, Pix, cartões e proteção de compra autenticada.
   - `artesoes.service.ts` — Listagem e consulta de perfis públicos de artesãos.
   - `recomendacoes.services.ts` — Produtos relacionados.
   - `admin.service.ts` — Indicadores, catálogo e atualização de status de pedidos.
-  - `client.ts` — Reservado para o cliente HTTP do backend futuro.
+  - `client.ts` — Cliente HTTP com JWT, refresh de sessão e tratamento de erros.
 - Dados mockados em `src/mocks/products.ts` simulando obras de diferentes artesãos, cidades e categorias.
 - Tipos e interfaces centralizados em `src/types/` para os principais recursos (Produto, CartItem, etc.).
-- Estrutura preparada para substituição da Fake API pelo backend real na Avaliação 2, sem necessidade de reescrever a estrutura principal.
+- Integração gradual com o backend por services, mantendo o modo Fake API para desenvolvimento local.
 
 ## Rotas da aplicação
 
@@ -232,20 +233,20 @@ Para a fila de curadoria, configure `NEXT_PUBLIC_API_URL` no frontend e os parâ
 
 Os endpoints HTTP estão implementados em `backend/src/routes/`. O catálogo, autenticação, carrinho, artesãos, pedidos, avaliações, recomendações e administração estão disponíveis sob o prefixo `/api`.
 
-As operações atualmente disponíveis acontecem no cliente:
+Os serviços selecionam o backend quando `NEXT_PUBLIC_API_URL` está configurada e preservam o fallback local:
 
 | Operação | Serviço | Armazenamento |
 | --- | --- | --- |
-| Listar e filtrar obras | `MarketplaceProducts.tsx` | Mocks + `localStorage` (`origem:products`) |
-| Publicar obra | `produtos.service.ts` | `localStorage` (`origem:products`) |
-| Atualizar estoque | `produtos.service.ts` | `localStorage` (`origem:products`) |
-| Ler e atualizar perfil | `usuarios.service.ts` | `localStorage` (`origem:artisan-profile`) |
-| Adicionar/remover do carrinho | `carrinho.service.ts` | `localStorage` (`origem:cart`) |
+| Listar obras e artesãos | `produtos.service.ts`, `artesoes.service.ts` | API REST ou dados locais |
+| Criar, editar, excluir anúncios e atualizar estoque | `produtos.service.ts` | API REST ou `localStorage` |
+| Ler e atualizar perfil do artesão | `usuarios.service.ts` | API REST para dados públicos; campos de endereço permanecem locais |
+| Adicionar, atualizar e remover itens do carrinho | `carrinho.service.ts` | API REST autenticada ou `localStorage` |
+| Finalizar compra, listar pedidos e alterar status | `pedidos.service.ts` | API REST transacional ou `localStorage` |
+| Painel e curadoria administrativa | `admin.service.ts` | API REST autenticada ou dados locais |
 | Calcular frete (simulado) | `carrinho.service.ts` | Cálculo local por CEP |
 | Aplausos/favoritos | `favoritos.service.ts` | `localStorage` (`origem:favorites`) |
-| Cadastro e login | `auth.service.ts` | `localStorage` (`origem:accounts`, `origem:session`) |
-| Criar pedido | `pedidos.service.ts` | `localStorage` (`origem:orders`), somente autenticado |
-| Pix e métodos de pagamento | `PaymentForm.tsx` / `pedidos.service.ts` | Simulação local e QR Code externo |
+| Cadastro e login | `auth.service.ts` | API REST ou `localStorage` |
+| Pix e métodos de pagamento | `PaymentForm.tsx` / `pedidos.service.ts` | Simulação; sem gateway real |
 
 O endpoint de recomendações é consumido pela página de produto quando a URL da API está configurada. A seção do Projeto Integrador abaixo documenta a comunicação e o benchmark.
 
@@ -270,7 +271,7 @@ flowchart LR
   API -->|"lista de produtos"| Browser
 ```
 
-- **Frontend:** apresenta o catálogo e solicita recomendações ao backend via HTTP; o restante do protótipo continua compatível com a Fake API.
+- **Frontend:** apresenta o catálogo, solicita recomendações e executa os fluxos integrados via HTTP; a Fake API permanece como fallback para desenvolvimento.
 - **Backend REST:** mantém rotas e regras de domínio, consulta o catálogo no PostgreSQL e monta a resposta pública. Não executa o cálculo CPU-bound.
 - **Recommendation Service:** processo independente e sem estado persistente; recebe os dados necessários por HTTP, calcula similaridade por categoria, texto, faixa de preço e artesão, e devolve os IDs ranqueados. Pode ser escalado sem replicar a API nem dar acesso ao banco.
 - **Worker Threads:** paralelizam o cálculo em blocos e ficam aquecidas entre requisições. São paralelismo dentro do serviço, não microsserviços adicionais.
@@ -369,7 +370,7 @@ Os documentos de apoio ao desenvolvimento estão disponíveis no Google Docs e f
 
 | Documento | Descrição |
 | --- | --- |
-| [Documentação inicial da Fake API](docs/fake-api.md) | Contratos atuais, persistência local, fluxos e roteiro de substituição pelo backend real. |
+| [Fake API e integração](docs/fake-api.md) | Fallback local, fluxos integrados ao backend e funcionalidades ainda simuladas. |
 
 | Documento | Descrição | Link |
 | --- | --- | --- |

@@ -97,12 +97,20 @@ export default function ProductAnnouncementForm() {
     if (!validate()) return;
 
     setIsSaving(true);
-    const product = await createProduct(draft, getCurrentUser()?.artisanId);
-    setDraft(initialDraft);
-    setErrors({});
-    setPublishedProductId(product.id);
-    setShowSuccessModal(true);
-    setIsSaving(false);
+    try {
+      const product = await createProduct(draft, getCurrentUser()?.artisanId);
+      setDraft(initialDraft);
+      setErrors({});
+      setPublishedProductId(product.id);
+      setShowSuccessModal(true);
+    } catch (error) {
+      setErrors((current) => ({
+        ...current,
+        form: error instanceof Error ? error.message : 'Não foi possível publicar a obra.',
+      }));
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   const remainingImages = getRemainingProductImageSlots(draft.mainImage, draft.additionalImages.length);
@@ -168,6 +176,7 @@ export default function ProductAnnouncementForm() {
       </section>
 
       <div className="form-footer"><p>Você poderá editar essas informações depois.</p><button type="submit" disabled={isSaving}>{isSaving ? 'Publicando...' : 'Publicar obra'}</button></div>
+      {errors.form && <p className="error" role="alert">{errors.form}</p>}
       {showSuccessModal && <div className="announcement-success-backdrop" role="presentation"><section className="announcement-success-modal" role="dialog" aria-modal="true" aria-labelledby="announcement-success-title"><h2 id="announcement-success-title">Publicação concluída</h2><p>Sua obra foi publicada com sucesso! Você já pode visualizá-la nos anúncios.</p><a className="announcement-success-link" href={`/produtos/${publishedProductId}`}>Visualize seu anúncio</a></section></div>}
     </form>
   );

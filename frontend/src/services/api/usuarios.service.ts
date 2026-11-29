@@ -1,5 +1,8 @@
 import { ArtisanProfile, PublicArtisanProfile } from '../../types/usuario';
 import { getUserScopedStorageKey, getUserStorageKeyForId, readSessionStorageUser } from './user-storage';
+import { saveStoredSession } from './auth-session';
+import { apiFetch, isApiConfigured } from './client';
+import { getCurrentUser } from './auth.service';
 
 const PROFILE_STORAGE_KEY = 'origem:artisan-profile';
 
@@ -67,6 +70,28 @@ export function readArtisanProfile(): ArtisanProfile {
 	}
 }
 
+export async function fetchArtisanProfile(): Promise<ArtisanProfile> {
+	if (!isApiConfigured()) return readArtisanProfile();
+	const user = await apiFetch<{
+		name: string;
+		email: string;
+		phone: string | null;
+		artisan: PublicArtisanProfile | null;
+	}>('/api/usuarios/perfil');
+	const localProfile = readArtisanProfile();
+	const profile = {
+		...localProfile,
+		name: user.artisan?.name ?? user.name,
+		email: user.email,
+		phone: formatPhone(user.artisan?.phone ?? user.phone ?? ''),
+		city: user.artisan?.city ?? '',
+		state: user.artisan?.state ?? '',
+		bio: user.artisan?.bio ?? '',
+		avatarImage: user.artisan?.avatarImage ?? '',
+	};
+	return updateArtisanProfile(profile);
+}
+
 export function readArtisanProfileForUser(userId: string): PublicArtisanProfile {
 	if (typeof window === 'undefined') return { name: '', phone: '', city: '', state: '', bio: '', avatarImage: '' };
 	const currentUser = readSessionStorageUser();
@@ -92,5 +117,30 @@ export function readArtisanProfileForUser(userId: string): PublicArtisanProfile 
 export function updateArtisanProfile(profile: ArtisanProfile): ArtisanProfile {
 	const normalizedProfile = { ...profile, phone: formatPhone(profile.phone) };
 	localStorage.setItem(getProfileStorageKey(), JSON.stringify(normalizedProfile));
+	return normalizedProfile;
+}
+
+export async function saveArtisanProfile(profile: ArtisanProfile): Promise<ArtisanProfile> {
+	const normalizedProfile = { ...profile, phone: formatPhone(profile.phone) };
+	if (isApiConfigured()) {
+		await apiFetch('/api/artesaos/perfil', {
+			method: 'PATCH',
+			body: JSON.stringify({
+				name: normalizedProfile.name,
+				city: normalizedProfile.city,
+				state: normalizedProfile.state,
+				phone: normalizedProfile.phone,
+				bio: normalizedProfile.bio,
+				avatarImage: normalizedProfile.avatarImage,
+			}),
+		});
+	}
+	updateArtisanProfile(normalizedProfile);
+	const sessionUser = getCurrentUser();
+	if (sessionUser) saveStoredSession({ ...sessionUser, name: normalizedProfile.name });
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(new Event('profile-updated'));
+		window.dispatchEvent(new Event('auth-updated'));
+	}
 	return normalizedProfile;
 }

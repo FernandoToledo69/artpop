@@ -29,6 +29,7 @@ const productSchema = z.object({
   heightCm: z.coerce.number().positive(),
   mainImage: z.string().trim().min(1),
   additionalImages: z.array(z.string()).default([]),
+  shippingEstimated: z.boolean().optional(),
 });
 
 function mapProduct(product: any) {

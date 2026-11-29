@@ -77,9 +77,21 @@ artisanRoutes.patch('/perfil', authMiddleware, roleMiddleware('ARTISAN'), async 
       bio: z.string().optional(),
       avatarImage: z.string().optional(),
     }).parse(req.body);
-    const artisan = await prisma.artisan.update({
-      where: { userId: req.auth!.sub },
-      data,
+    const artisan = await prisma.$transaction(async (tx) => {
+      const updatedArtisan = await tx.artisan.update({
+        where: { userId: req.auth!.sub },
+        data,
+      });
+      if (data.name !== undefined || data.phone !== undefined) {
+        await tx.user.update({
+          where: { id: req.auth!.sub },
+          data: {
+            ...(data.name !== undefined ? { name: data.name } : {}),
+            ...(data.phone !== undefined ? { phone: data.phone } : {}),
+          },
+        });
+      }
+      return updatedArtisan;
     });
     res.json(artisan);
   } catch (error) {

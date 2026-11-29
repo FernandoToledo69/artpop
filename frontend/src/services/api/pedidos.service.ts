@@ -1,15 +1,18 @@
 import { CartItem, readCart, readShippingSelection } from './carrinho.service';
 import { isProductOwner, readCatalogProducts, updateProductStock } from './produtos.service';
 import { getCurrentUser } from './auth.service';
-import { readAppliedCoupon, calculateDiscount } from './cupons.service';
+import { readAppliedCoupon, calculateDiscount, clearAppliedCoupon } from './cupons.service';
 import { getUserScopedStorageKey, readAllUserScopedStorageEntries } from './user-storage';
+import { apiFetch, isApiConfigured } from './client';
+import { clearShippingSelection, fetchCart } from './carrinho.service';
 
 export type OrderStatus = 'Pendente' | 'Enviado' | 'Concluído' | 'Cancelado';
+export type OrderItem = Pick<CartItem, 'id' | 'title' | 'quantity' | 'price'> & Partial<Omit<CartItem, 'id' | 'title' | 'quantity' | 'price'>>;
 
 export interface Order {
 	id: string;
 	createdAt: string;
-	items: CartItem[];
+	items: OrderItem[];
 	total: number;
 	discount?: number;
 	shipping?: { name: string; price: number; deliveryTime: string };
@@ -46,6 +49,18 @@ export function readOrders(): Order[] {
 	} catch {
 		return [];
 	}
+}
+
+export async function fetchOrders(): Promise<Order[]> {
+	if (!isApiConfigured()) return readOrders();
+	return apiFetch<Order[]>('/api/pedidos');
+}
+
+export async function fetchArtisanOrders(artisanId: string): Promise<Order[]> {
+	if (!isApiConfigured()) {
+		return readAllOrders().filter((order) => order.items.some((item) => item.artisanId === artisanId));
+	}
+	return apiFetch<Order[]>('/api/pedidos/artesao');
 }
 
 export function readAllOrders(): Order[] {
@@ -93,6 +108,18 @@ export function updateArtisanOrderStatus(orderId: string, status: OrderStatus, a
 	return readOrders();
 }
 
+export async function updateArtisanOrderStatusRemotely(orderId: string, status: OrderStatus, artisanId: string): Promise<Order[]> {
+	if (!isApiConfigured()) {
+		updateArtisanOrderStatus(orderId, status, artisanId);
+		return fetchArtisanOrders(artisanId);
+	}
+	await apiFetch<Order>(`/api/pedidos/${encodeURIComponent(orderId)}/status`, {
+		method: 'PATCH',
+		body: JSON.stringify({ status }),
+	});
+	return fetchArtisanOrders(artisanId);
+}
+
 export function createOrder(payment: PaymentProfile): Order | null {
 	const currentUser = getCurrentUser();
 	if (!currentUser) return null;
@@ -114,10 +141,55 @@ export function createOrder(payment: PaymentProfile): Order | null {
 	return order;
 }
 
+export async function placeOrder(payment: PaymentProfile): Promise<Order | null> {
+	if (!isApiConfigured()) return createOrder(payment);
+	if (!getCurrentUser()) return null;
+	const items = await fetchCart();
+	if (items.length === 0) return null;
+	const coupon = readAppliedCoupon();
+	const shipping = readShippingSelection();
+	const order = await apiFetch<Order>('/api/pedidos/checkout', {
+		method: 'POST',
+		body: JSON.stringify({
+			...(coupon ? { couponCode: coupon.code } : {}),
+			...(shipping ? {
+				shipping: {
+					name: shipping.name,
+					price: shipping.price,
+					deliveryTime: shipping.deliveryTime,
+				},
+			} : {}),
+			payment: { brand: payment.brand, last4: payment.last4 },
+		}),
+	});
+	clearAppliedCoupon();
+	clearShippingSelection();
+	if (typeof window !== 'undefined') window.dispatchEvent(new Event('cart-updated'));
+	return order;
+}
+
 export function cancelOrder(orderId: string): Order[] {
 	const orders = readOrders().map((order) => order.id === orderId ? { ...order, status: 'Cancelado' as const } : order);
 	localStorage.setItem(getUserScopedStorageKey(ORDERS_STORAGE_KEY), JSON.stringify(orders));
 	return orders;
+}
+
+export async function cancelOrderRemotely(orderId: string): Promise<Order[]> {
+	if (!isApiConfigured()) return cancelOrder(orderId);
+	await apiFetch<Order>(`/api/pedidos/${encodeURIComponent(orderId)}/status`, {
+		method: 'PATCH',
+		body: JSON.stringify({ status: 'Cancelado' }),
+	});
+	return fetchOrders();
+}
+
+export async function updateOrderStatusRemotely(orderId: string, status: OrderStatus): Promise<Order[]> {
+	if (!isApiConfigured()) return updateOrderStatus(orderId, status);
+	await apiFetch<Order>(`/api/pedidos/${encodeURIComponent(orderId)}/status`, {
+		method: 'PATCH',
+		body: JSON.stringify({ status }),
+	});
+	return fetchOrders();
 }
 
 function detectBrand(cardNumber: string): PaymentProfile['brand'] {

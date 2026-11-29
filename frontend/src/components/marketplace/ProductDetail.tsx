@@ -5,7 +5,7 @@ import { fetchCatalogProducts, isProductOwner } from '../../services/api/produto
 import { getCurrentUser } from '../../services/api/auth.service';
 import { Product } from '../../types/produto';
 import { demoProducts } from '../../mocks/products';
-import { addToCart } from '../../services/api/carrinho.service';
+import { addProductToCart } from '../../services/api/carrinho.service';
 import ShippingCalculator from '../carrinho/ShippingCalculator';
 import { fetchRelatedProducts } from '../../services/api/recomendacoes.services';
 import { isApiConfigured } from '../../services/api/client';
@@ -28,6 +28,8 @@ export default function ProductDetail({ productId }: { productId: string }) {
   const [comment, setComment] = useState('');
   const [commentSaved, setCommentSaved] = useState(false);
   const [cartMessage, setCartMessage] = useState('');
+  const [cartError, setCartError] = useState('');
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [activeImage, setActiveImage] = useState(0);
   const [selectedQuantity, setSelectedQuantity] = useState(1);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
@@ -78,11 +80,20 @@ export default function ProductDetail({ productId }: { productId: string }) {
     setComment('');
   }
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (!product) return;
     const currentUser = getCurrentUser();
-    addToCart(product, currentUser, selectedQuantity);
-    setCartMessage(`${selectedQuantity} ${selectedQuantity === 1 ? 'unidade de' : 'unidades de'} ${product.title} adicionada(s) ao carrinho.`);
+    setIsAddingToCart(true);
+    setCartError('');
+    setCartMessage('');
+    try {
+      await addProductToCart(product, currentUser, selectedQuantity);
+      setCartMessage(`${selectedQuantity} ${selectedQuantity === 1 ? 'unidade de' : 'unidades de'} ${product.title} adicionada(s) ao carrinho.`);
+    } catch (error) {
+      setCartError(error instanceof Error ? error.message : 'Não foi possível adicionar a obra ao carrinho.');
+    } finally {
+      setIsAddingToCart(false);
+    }
   }
 
   if (isLoadingProduct) return <LoadingState message="Carregando obra..." />;
@@ -128,12 +139,13 @@ export default function ProductDetail({ productId }: { productId: string }) {
               <label htmlFor="quantity" style={{ fontSize: '12px', fontWeight: 'bold', marginBottom: '6px' }}>Quantidade</label>
               <input id="quantity" type="number" min="1" max={product.stock} value={selectedQuantity} onChange={(event) => setSelectedQuantity(Math.min(product.stock, Math.max(1, Number(event.target.value) || 1)))} disabled={product.stock === 0} style={{ width: '80px', height: '48px', padding: '0 12px', border: '1px solid #ccc', borderRadius: '4px', textAlign: 'center', boxSizing: 'border-box' }} />
             </div>
-            <button className="add-to-cart-button" type="button" onClick={handleAddToCart} disabled={product.stock === 0} style={{ flex: 1, height: '48px', margin: 0, boxSizing: 'border-box' }}>
-              {product.stock === 0 ? 'Obra esgotada' : 'Adicionar ao carrinho'}
+            <button className="add-to-cart-button" type="button" onClick={handleAddToCart} disabled={product.stock === 0 || isAddingToCart} style={{ flex: 1, height: '48px', margin: 0, boxSizing: 'border-box' }}>
+              {product.stock === 0 ? 'Obra esgotada' : isAddingToCart ? 'Adicionando...' : 'Adicionar ao carrinho'}
             </button>
           </div>
         )}
         {cartMessage && <p className="cart-feedback" role="status">{cartMessage} <a href="/carrinho">Ver carrinho</a></p>}
+        {cartError && <p className="error" role="alert">{cartError}</p>}
         {!isOwner && <ShippingCalculator
           subtotal={product.price * selectedQuantity}
           items={[{

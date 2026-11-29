@@ -21,14 +21,22 @@ O frontend renova o JWT automaticamente quando uma chamada protegida retorna `40
 | `POST` | `/api/auth/refresh` | Cookie de refresh |
 | `POST` | `/api/auth/logout` | Cookie de refresh |
 | `GET` | `/api/produtos` | Público |
+| `GET` | `/api/produtos/:id` | Público |
 | `POST` | `/api/produtos` | Artesão |
 | `PATCH/DELETE` | `/api/produtos/:id` | Proprietário/admin |
-| `GET/PUT/DELETE` | `/api/carrinho` | Usuário autenticado |
+| `GET` | `/api/artesaos`, `/api/artesaos/:id` | Público |
+| `PATCH` | `/api/artesaos/perfil` | Artesão autenticado |
+| `GET`, `PUT /:productId`, `DELETE`, `DELETE /:productId` | `/api/carrinho` | Usuário autenticado |
 | `POST` | `/api/pedidos/checkout` | Usuário autenticado |
-| `GET/PATCH` | `/api/pedidos` | Usuário autenticado |
+| `GET` | `/api/pedidos` | Comprador/admin autenticado |
+| `GET` | `/api/pedidos/artesao` | Artesão autenticado |
+| `PATCH` | `/api/pedidos/:id/status` | Artesão proprietário/admin |
 | `GET/PATCH` | `/api/usuarios/perfil` | Usuário autenticado |
 | `GET/POST` | `/api/avaliacoes` | Pública/leitura, autenticada/escrita |
 | `GET` | `/api/recomendacoes` | Público |
-| `GET` | `/api/admin/indicadores` | Admin |
+| `GET` | `/api/admin/indicadores`, `/api/admin/pedidos`, `/api/admin/artesaos/pendentes` | Admin |
+| `PATCH` | `/api/admin/artesaos/:id/moderacao` | Admin |
 
-A descrição OpenAPI completa pode ser consultada em `GET /api/docs`.
+Uma especificação OpenAPI resumida pode ser consultada em `GET /api/docs`.
+
+O frontend usa essas rotas apenas quando `NEXT_PUBLIC_API_URL` está configurada; sem ela, os services mantêm o fallback local descrito em [`fake-api.md`](./fake-api.md). O checkout revalida o estoque e grava pedido e itens em uma transação, mas o pagamento e o cálculo do frete ainda são simulados.
