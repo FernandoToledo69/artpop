@@ -6,6 +6,13 @@ import { getCurrentUser } from './auth.service';
 
 const PROFILE_STORAGE_KEY = 'origem:artisan-profile';
 
+type PersistedArtisanProfile = PublicArtisanProfile & Pick<
+	ArtisanProfile,
+	'address' | 'addressNumber' | 'addressComplement'
+>;
+
+type ArtisanAddress = Pick<ArtisanProfile, 'address' | 'addressNumber' | 'addressComplement'>;
+
 function getProfileStorageKey(): string {
 	const user = readSessionStorageUser();
 	return user
@@ -76,7 +83,7 @@ export async function fetchArtisanProfile(): Promise<ArtisanProfile> {
 		name: string;
 		email: string;
 		phone: string | null;
-		artisan: PublicArtisanProfile | null;
+		artisan: PersistedArtisanProfile | null;
 	}>('/api/usuarios/perfil');
 	const localProfile = readArtisanProfile();
 	const profile = {
@@ -84,12 +91,15 @@ export async function fetchArtisanProfile(): Promise<ArtisanProfile> {
 		name: user.artisan?.name ?? user.name,
 		email: user.email,
 		phone: formatPhone(user.artisan?.phone ?? user.phone ?? ''),
+		address: user.artisan?.address || localProfile.address,
+		addressNumber: user.artisan?.addressNumber || localProfile.addressNumber,
+		addressComplement: user.artisan?.addressComplement || localProfile.addressComplement,
 		city: user.artisan?.city ?? '',
 		state: user.artisan?.state ?? '',
 		bio: user.artisan?.bio ?? '',
 		avatarImage: user.artisan?.avatarImage ?? '',
 	};
-	return updateArtisanProfile(profile);
+	return cacheApiArtisanProfile(profile, localProfile);
 }
 
 export function readArtisanProfileForUser(userId: string): PublicArtisanProfile {
@@ -120,22 +130,42 @@ export function updateArtisanProfile(profile: ArtisanProfile): ArtisanProfile {
 	return normalizedProfile;
 }
 
+function cacheApiArtisanProfile(profile: ArtisanProfile, legacyAddress?: ArtisanAddress): ArtisanProfile {
+	const normalizedProfile = { ...profile, phone: formatPhone(profile.phone) };
+	const storedProfile: Partial<ArtisanProfile> = { ...normalizedProfile };
+	delete storedProfile.address;
+	delete storedProfile.addressNumber;
+	delete storedProfile.addressComplement;
+
+	if (legacyAddress?.address) storedProfile.address = legacyAddress.address;
+	if (legacyAddress?.addressNumber) storedProfile.addressNumber = legacyAddress.addressNumber;
+	if (legacyAddress?.addressComplement) storedProfile.addressComplement = legacyAddress.addressComplement;
+
+	localStorage.setItem(getProfileStorageKey(), JSON.stringify(storedProfile));
+	return normalizedProfile;
+}
+
 export async function saveArtisanProfile(profile: ArtisanProfile): Promise<ArtisanProfile> {
 	const normalizedProfile = { ...profile, phone: formatPhone(profile.phone) };
 	if (isApiConfigured()) {
-		await apiFetch('/api/artesaos/perfil', {
+		await apiFetch('/api/artesoes/perfil', {
 			method: 'PATCH',
 			body: JSON.stringify({
 				name: normalizedProfile.name,
 				city: normalizedProfile.city,
 				state: normalizedProfile.state,
 				phone: normalizedProfile.phone,
+				address: normalizedProfile.address,
+				addressNumber: normalizedProfile.addressNumber,
+				addressComplement: normalizedProfile.addressComplement,
 				bio: normalizedProfile.bio,
 				avatarImage: normalizedProfile.avatarImage,
 			}),
 		});
+		cacheApiArtisanProfile(normalizedProfile);
+	} else {
+		updateArtisanProfile(normalizedProfile);
 	}
-	updateArtisanProfile(normalizedProfile);
 	const sessionUser = getCurrentUser();
 	if (sessionUser) saveStoredSession({ ...sessionUser, name: normalizedProfile.name });
 	if (typeof window !== 'undefined') {

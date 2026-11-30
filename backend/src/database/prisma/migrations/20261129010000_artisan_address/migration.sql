@@ -1,0 +1,4 @@
+ALTER TABLE "Artisan"
+  ADD COLUMN "address" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "addressNumber" TEXT NOT NULL DEFAULT '',
+  ADD COLUMN "addressComplement" TEXT NOT NULL DEFAULT '';

@@ -232,14 +232,14 @@ O cliente implementado em `frontend/src/services/api/client.ts` envia o JWT como
 | Fluxo | Endpoint | Acesso |
 | --- | --- | --- |
 | Catálogo e anúncios | `GET/POST /api/produtos`, `GET/PATCH/DELETE /api/produtos/:id` | Público; escrita por artesão/proprietário |
-| Artesãos e perfil | `GET /api/artesaos`, `GET /api/artesaos/:id`, `GET /api/usuarios/perfil`, `PATCH /api/artesaos/perfil` | Público ou autenticado |
+| Artesãos e perfil | `GET /api/artesoes`, `GET /api/artesoes/:id`, `GET /api/usuarios/perfil`, `PATCH /api/artesoes/perfil` | Público ou autenticado |
 | Carrinho | `GET/DELETE /api/carrinho`, `PUT/DELETE /api/carrinho/:productId` | Usuário autenticado |
 | Pedidos do comprador | `POST /api/pedidos/checkout`, `GET /api/pedidos`, `PATCH /api/pedidos/:id/status` | Comprador autenticado |
 | Pedidos do artesão | `GET /api/pedidos/artesao`, `PATCH /api/pedidos/:id/status` | Artesão autenticado e proprietário |
-| Painel administrativo | `/api/produtos`, `/api/pedidos`, `/api/artesaos`, `/api/admin/*` | Admin autenticado |
+| Painel administrativo | `/api/produtos`, `/api/pedidos`, `/api/artesoes`, `/api/admin/*` | Admin autenticado |
 | Recomendações | `GET /api/recomendacoes` | Público |
 
-Favoritos, cotação de frete e métodos de pagamento continuam locais ou simulados. O perfil público do artesão é sincronizado com a API; endereço, número e complemento ainda são mantidos apenas no navegador.
+Favoritos, cotação de frete e métodos de pagamento continuam locais ou simulados. O perfil do artesão, incluindo endereço, número e complemento, é persistido pela API autenticada; em instalações antigas, os valores locais são preservados no formulário até o próximo salvamento.
 
 ### 6.3 Autenticação e autorização
 
@@ -268,10 +268,9 @@ O desconto é recalculado no backend. O frete e o meio de pagamento ainda são s
 
 ### 6.6 Próximos passos
 
-1. Persistir endereço do artesão no backend e decidir o modelo de endereço de entrega.
-2. Substituir cotação de frete e pagamento simulados por integrações de servidor.
-3. Migrar favoritos e outros dados de negócio restantes.
-4. Adicionar cache ou processamento assíncrono somente quando houver requisito e evidência de uso.
+1. Substituir cotação de frete e pagamento simulados por integrações de servidor.
+2. Migrar favoritos e outros dados de negócio restantes.
+3. Adicionar cache ou processamento assíncrono somente quando houver requisito e evidência de uso.
 
 ## 7. Limitações conhecidas
 

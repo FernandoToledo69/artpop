@@ -21,7 +21,7 @@ const { SESSION_KEY } = require('../src/services/api/auth-session.ts');
 const { createProduct, saveProductChanges } = require('../src/services/api/produtos.service.ts');
 const { addProductToCart } = require('../src/services/api/carrinho.service.ts');
 const { fetchArtisanOrders, placeOrder } = require('../src/services/api/pedidos.service.ts');
-const { saveArtisanProfile } = require('../src/services/api/usuarios.service.ts');
+const { fetchArtisanProfile, saveArtisanProfile } = require('../src/services/api/usuarios.service.ts');
 
 let values;
 
@@ -277,9 +277,51 @@ test('atualiza o perfil do artesão pela API e mantém a sessão alinhada com o 
     avatarImage: 'data:image/jpeg;base64,avatar',
   });
 
-  assert.equal(request.url, 'http://localhost:3333/api/artesaos/perfil');
+  assert.equal(request.url, 'http://localhost:3333/api/artesoes/perfil');
   assert.equal(request.init.method, 'PATCH');
-  assert.equal(JSON.parse(request.init.body).city, 'Recife');
+  assert.deepEqual(JSON.parse(request.init.body), {
+    name: 'Nome atualizado',
+    city: 'Recife',
+    state: 'PE',
+    phone: '(81) 99999-1234',
+    bio: 'Trabalho autoral.',
+    avatarImage: 'data:image/jpeg;base64,avatar',
+    address: 'Rua da Arte',
+    addressNumber: '10',
+    addressComplement: '',
+  });
   assert.equal(profile.name, 'Nome atualizado');
   assert.equal(JSON.parse(values.get(SESSION_KEY)).name, 'Nome atualizado');
+  const storedProfile = JSON.parse(values.get('origem:artisan-profile:buyer-1'));
+  assert.equal('address' in storedProfile, false);
+  assert.equal('addressNumber' in storedProfile, false);
+  assert.equal('addressComplement' in storedProfile, false);
+});
+
+test('recupera endereço persistido do perfil do artesão pela API', async () => {
+  global.fetch = async () => jsonResponse({
+    name: 'Pessoa',
+    email: 'pessoa@example.test',
+    phone: '(81) 99999-1234',
+    artisan: {
+      name: 'Nome atualizado',
+      phone: '(81) 99999-1234',
+      city: 'Recife',
+      state: 'PE',
+      address: 'Rua da Arte',
+      addressNumber: '10',
+      addressComplement: 'Sala 2',
+      bio: 'Trabalho autoral.',
+      avatarImage: '',
+    },
+  });
+
+  const profile = await fetchArtisanProfile();
+  assert.equal(profile.address, 'Rua da Arte');
+  assert.equal(profile.addressNumber, '10');
+  assert.equal(profile.addressComplement, 'Sala 2');
+  const storedProfile = JSON.parse(values.get('origem:artisan-profile:buyer-1'));
+  assert.equal('address' in storedProfile, false);
+  assert.equal('addressNumber' in storedProfile, false);
+  assert.equal('addressComplement' in storedProfile, false);
 });

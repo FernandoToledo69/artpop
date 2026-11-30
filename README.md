@@ -239,7 +239,7 @@ Os serviços selecionam o backend quando `NEXT_PUBLIC_API_URL` está configurada
 | --- | --- | --- |
 | Listar obras e artesãos | `produtos.service.ts`, `artesoes.service.ts` | API REST ou dados locais |
 | Criar, editar, excluir anúncios e atualizar estoque | `produtos.service.ts` | API REST ou `localStorage` |
-| Ler e atualizar perfil do artesão | `usuarios.service.ts` | API REST para dados públicos; campos de endereço permanecem locais |
+| Ler e atualizar perfil do artesão | `usuarios.service.ts` | API REST autenticada, incluindo endereço comercial privado |
 | Adicionar, atualizar e remover itens do carrinho | `carrinho.service.ts` | API REST autenticada ou `localStorage` |
 | Finalizar compra, listar pedidos e alterar status | `pedidos.service.ts` | API REST transacional ou `localStorage` |
 | Painel e curadoria administrativa | `admin.service.ts` | API REST autenticada ou dados locais |

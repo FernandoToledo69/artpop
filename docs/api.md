@@ -24,8 +24,8 @@ O frontend renova o JWT automaticamente quando uma chamada protegida retorna `40
 | `GET` | `/api/produtos/:id` | Público |
 | `POST` | `/api/produtos` | Artesão |
 | `PATCH/DELETE` | `/api/produtos/:id` | Proprietário/admin |
-| `GET` | `/api/artesaos`, `/api/artesaos/:id` | Público |
-| `PATCH` | `/api/artesaos/perfil` | Artesão autenticado |
+| `GET` | `/api/artesoes`, `/api/artesoes/:id` | Público |
+| `PATCH` | `/api/artesoes/perfil` | Artesão autenticado |
 | `GET`, `PUT /:productId`, `DELETE`, `DELETE /:productId` | `/api/carrinho` | Usuário autenticado |
 | `POST` | `/api/pedidos/checkout` | Usuário autenticado |
 | `GET` | `/api/pedidos` | Comprador/admin autenticado |

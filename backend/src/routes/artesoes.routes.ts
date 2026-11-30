@@ -74,6 +74,9 @@ artisanRoutes.patch('/perfil', authMiddleware, roleMiddleware('ARTISAN'), async 
       city: z.string().trim().optional(),
       state: z.string().trim().optional(),
       phone: z.string().trim().optional(),
+      address: z.string().trim().optional(),
+      addressNumber: z.string().trim().optional(),
+      addressComplement: z.string().trim().optional(),
       bio: z.string().optional(),
       avatarImage: z.string().optional(),
     }).parse(req.body);
