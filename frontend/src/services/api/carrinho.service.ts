@@ -199,7 +199,7 @@ function getChargeableWeight(items: readonly CartItem[]): number {
 	return Math.max(totalWeightKg, totalVolumeCm3 / 5000);
 }
 
-export async function calculateShipping(postalCode: string, items?: readonly CartItem[]): Promise<ShippingQuote> {
+export function calculateShipping(postalCode: string, items?: readonly CartItem[]): ShippingQuote {
 	const normalizedPostalCode = postalCode.replace(/\D/g, '');
 
 	if (normalizedPostalCode.length !== 8 || /^(\d)\1{7}$/.test(normalizedPostalCode)) {
@@ -207,7 +207,6 @@ export async function calculateShipping(postalCode: string, items?: readonly Car
 	}
 
 	const chargeableWeightKg = items ? getChargeableWeight(items) : 1;
-	await new Promise((resolve) => setTimeout(resolve, 350));
 
 	const regionalFactor = Number(normalizedPostalCode.slice(0, 2)) % 5;
 	const pacPrice = Math.round((18.9 + regionalFactor * 2.45 + Math.max(0, chargeableWeightKg - 1) * 2.5 + Number.EPSILON) * 100) / 100;
