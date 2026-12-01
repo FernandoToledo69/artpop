@@ -61,6 +61,14 @@ async function readAccounts(): Promise<AccountRecord[]> {
   return defaults;
 }
 
+function persistApiSession(response: { token: string; user: AuthUser; expiresAt: number }): AuthUser {
+  setApiToken(response.token);
+  const user = { ...response.user, expiresAt: response.expiresAt };
+  saveStoredSession(user);
+  window.dispatchEvent(new Event('auth-updated'));
+  return user;
+}
+
 export function getCurrentUser(): AuthUser | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -84,11 +92,7 @@ export async function login(email: string, password: string): Promise<AuthUser> 
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    setApiToken(response.token);
-    const user = { ...response.user, expiresAt: response.expiresAt };
-    saveStoredSession(user);
-    window.dispatchEvent(new Event('auth-updated'));
-    return user;
+    return persistApiSession(response);
   } catch (error) {
     if (!(error instanceof TypeError) && !(error instanceof Error && error.message === 'A URL da API ainda não foi configurada.')) throw error;
   }
@@ -115,11 +119,7 @@ export async function register(name: string, email: string, password: string, ph
       method: 'POST',
       body: JSON.stringify({ name, email, password, phone, cpf, role }),
     });
-    setApiToken(response.token);
-    const user = { ...response.user, expiresAt: response.expiresAt };
-    saveStoredSession(user);
-    window.dispatchEvent(new Event('auth-updated'));
-    return user;
+    return persistApiSession(response);
   } catch (error) {
     if (!(error instanceof TypeError) && !(error instanceof Error && error.message === 'A URL da API ainda não foi configurada.')) throw error;
   }
