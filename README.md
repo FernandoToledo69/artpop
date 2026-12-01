@@ -86,6 +86,7 @@ npm run dev
 ```
 
 A API ficará disponível em `http://localhost:3333`. O PostgreSQL pode ser iniciado com `docker compose up -d postgres`.
+O seed cria a conta de demonstração `ana.lima@email.com` e as obras de demonstração vinculadas ao perfil dela.
 
 ## Variáveis de ambiente
 

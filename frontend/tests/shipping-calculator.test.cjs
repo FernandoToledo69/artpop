@@ -53,8 +53,8 @@ test('formata o CEP como XXXXX-XXX e limita a oito dígitos', () => {
   assert.equal(formatPostalCode('abc'), '');
 });
 
-test('calcula opções e total de frete para um CEP válido', async () => {
-  const quote = await calculateShipping('01001-000');
+test('calcula opções e total de frete para um CEP válido', () => {
+  const quote = calculateShipping('01001-000');
 
   assert.equal(quote.postalCode, '01001000');
   assert.deepEqual(quote.options.map(({ id, price, deliveryTime }) => ({ id, price, deliveryTime })), [
@@ -65,7 +65,7 @@ test('calcula opções e total de frete para um CEP válido', async () => {
   assert.equal(calculateShippingTotal(100, quote.options[1]), 135.85);
 });
 
-test('calcula o frete considerando peso e volume dos itens do carrinho', async () => {
+test('calcula o frete considerando peso e volume dos itens do carrinho', () => {
   const item = {
     id: 'obra-1',
     title: 'Vaso artesanal',
@@ -81,7 +81,7 @@ test('calcula o frete considerando peso e volume dos itens do carrinho', async (
     category: 'ceramica',
     mainImage: '',
   };
-  const quote = await calculateShipping('01001-000', [item]);
+  const quote = calculateShipping('01001-000', [item]);
 
   assert.deepEqual(quote.options.map(({ id, price }) => ({ id, price })), [
     { id: 'PAC', price: 24.85 },
@@ -89,16 +89,16 @@ test('calcula o frete considerando peso e volume dos itens do carrinho', async (
   ]);
   assert.equal(calculateShippingTotal(100, quote.options[0]), 124.85);
 
-  await assert.rejects(calculateShipping('01001-000', [{ ...item, weightKg: 0 }]), {
+  assert.throws(() => calculateShipping('01001-000', [{ ...item, weightKg: 0 }]), {
     message: 'A obra "Vaso artesanal" precisa ter peso e dimensões válidos para calcular o frete.',
   });
 });
 
-test('rejeita CEP com quantidade incorreta de dígitos ou sequência repetida', async () => {
-  await assert.rejects(calculateShipping('12345-67'), {
+test('rejeita CEP com quantidade incorreta de dígitos ou sequência repetida', () => {
+  assert.throws(() => calculateShipping('12345-67'), {
     message: 'Informe um CEP válido com 8 números.',
   });
-  await assert.rejects(calculateShipping('00000-000'), {
+  assert.throws(() => calculateShipping('00000-000'), {
     message: 'Informe um CEP válido com 8 números.',
   });
 });
