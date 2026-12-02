@@ -48,6 +48,7 @@ model User {
   cart         CartItem[]
   orders       Order[]
   reviews      Review[]
+  favorites    Favorite[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 }
@@ -105,6 +106,7 @@ model Product {
   cartItems        CartItem[]
   orderItems       OrderItem[]
   reviews          Review[]
+  favorites        Favorite[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -162,6 +164,17 @@ model Review {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   rating    Int
   comment   String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
   @@unique([userId, productId])

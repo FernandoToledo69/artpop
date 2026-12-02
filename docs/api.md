@@ -34,7 +34,8 @@ O frontend renova o JWT automaticamente quando uma chamada protegida retorna `40
 | `GET/PATCH` | `/api/usuarios/perfil` | Usuário autenticado |
 | `GET/POST` | `/api/avaliacoes` | Pública/leitura, autenticada/escrita |
 | `GET` | `/api/recomendacoes` | Público |
-| `GET` | `/api/admin/indicadores`, `/api/admin/pedidos`, `/api/admin/artesaos/pendentes` | Admin |
+| `GET`, `PUT /:productId` | `/api/favoritos` | Usuário autenticado |
+| `GET` | `/api/admin/indicadores`, `/api/admin/pedidos`, `/api/admin/artesaos/pendentes`, `/api/admin/sistema` | Admin |
 | `PATCH` | `/api/admin/artesaos/:id/moderacao` | Admin |
 
 Uma especificação OpenAPI resumida pode ser consultada em `GET /api/docs`.

@@ -27,6 +27,7 @@ A equipe utilizou ferramentas de IA como apoio para pesquisa técnica, revisão 
 | Data | Ferramenta | Uso realizado | Parte do projeto impactada | Resultado incorporado? | Revisão feita pela equipe |
 |---|---|---|---|---|---|
 | 22/09/2026 | Gemini / Antigravity | Verificação de aderência estrutural e criação de boilerplate de rotas | Frontend (rotas dinâmicas) e Documentação | Sim | A equipe revisou a arquitetura gerada para confirmar que segue a estruturação do Notion. |
+| 01/12/2026 | Gemini / Antigravity | Implementação de cache TTL com invalidação, filas assíncronas (`orderQueue`, `notificationQueue`), jobs em segundo plano (`processImages`, `updateIndicators`), testes unitários e atualização da documentação para AV2 | Backend (cache, filas, jobs, testes) e Documentação (`arquitetura.md`, `api.md`, `README.md`, `uso-de-ia.md`) | Sim | A equipe revisou os fluxos assíncronos, validou os testes unitários e verificou o build TypeScript e Next.js. |
 
 ---
 
@@ -49,26 +50,26 @@ Como a resposta foi utilizada:
 Marquem os itens em que houve uso de IA.
 
 - [x] Entendimento do problema
-- [ ] Pesquisa técnica
+- [x] Pesquisa técnica
 - [ ] Prototipação de telas
 - [x] Estruturação do frontend
-- [ ] Componentização
-- [ ] Tipagem TypeScript
-- [ ] Consumo de API
-- [ ] Fake API
-- [ ] Backend
-- [ ] Banco de dados
-- [ ] Autenticação
-- [ ] Carrinho
-- [ ] Pedidos
-- [ ] Recomendação
-- [ ] Processamento assíncrono
-- [ ] Cache
-- [ ] Testes
+- [x] Componentização
+- [x] Tipagem TypeScript
+- [x] Consumo de API
+- [x] Fake API
+- [x] Backend
+- [x] Banco de dados
+- [x] Autenticação
+- [x] Carrinho
+- [x] Pedidos
+- [x] Recomendação
+- [x] Processamento assíncrono
+- [x] Cache
+- [x] Testes
 - [x] Documentação
-- [ ] README
+- [x] README
 - [ ] Deploy
-- [ ] Correção de bugs
+- [x] Correção de bugs
 - [ ] Outro:
 
 ---

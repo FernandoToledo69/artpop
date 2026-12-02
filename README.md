@@ -47,7 +47,7 @@ Disciplinas ministradas pelo Professor David Cunha.
 
 ### Backend
 
-O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel e documentação OpenAPI. Cache, filas, gateway de pagamento e integração real de frete ainda não fazem parte dos fluxos implementados.
+O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel, cache em memória com TTL e invalidação automática, filas assíncronas e jobs em segundo plano, além de documentação OpenAPI. Gateway de pagamento e integração real de frete ainda não fazem parte dos fluxos implementados.
 
 ## Como executar localmente
 
@@ -245,7 +245,7 @@ Os serviços selecionam o backend quando `NEXT_PUBLIC_API_URL` está configurada
 | Finalizar compra, listar pedidos e alterar status | `pedidos.service.ts` | API REST transacional ou `localStorage` |
 | Painel e curadoria administrativa | `admin.service.ts` | API REST autenticada ou dados locais |
 | Calcular frete (simulado) | `carrinho.service.ts` | Cálculo local por CEP |
-| Aplausos/favoritos | `favoritos.service.ts` | `localStorage` (`origem:favorites`) |
+| Aplausos/favoritos | `favoritos.service.ts` | API REST autenticada (`/api/favoritos`) ou `localStorage` |
 | Cadastro e login | `auth.service.ts` | API REST ou `localStorage` |
 | Pix e métodos de pagamento | `PaymentForm.tsx` / `pedidos.service.ts` | Simulação; sem gateway real |
 
@@ -289,6 +289,11 @@ O frontend usa `GET /api/recomendacoes?productId=<id>` quando `NEXT_PUBLIC_API_U
 - Integração na página de produto: [`frontend/src/services/api/recomendacoes.services.ts`](frontend/src/services/api/recomendacoes.services.ts) e [`frontend/src/components/marketplace/ProductDetail.tsx`](frontend/src/components/marketplace/ProductDetail.tsx).
 - Benchmark reproduzível: [`backend/src/scripts/benchmark-recommendations.ts`](backend/src/scripts/benchmark-recommendations.ts).
 
+### Cache e processamento assíncrono
+
+- **Cache TTL (`backend/src/cache/` e `backend/src/config/cache.ts`):** aplicado na listagem/busca do catálogo (`GET /api/produtos`), detalhes de produto (`GET /api/produtos/:id`), recomendações (`GET /api/recomendacoes`) e indicadores administrativos (`GET /api/admin/indicadores`) para reduzir consultas repetidas ao PostgreSQL e chamadas redundantes ao serviço de recomendação. As respostas expõem `X-Cache: HIT | MISS` e o cache é invalidado automaticamente em criações, edições, exclusões, checkout e moderação de artesãos.
+- **Filas e jobs assíncronos (`backend/src/queues/` e `backend/src/jobs/`):** fila `orderQueue` para pós-processamento não bloqueante do checkout (invalidação de cache e disparo na `notificationQueue`), job `processImages` na publicação/edição de obras e job periódico `updateIndicators` para manter indicadores aquecidos. Métricas disponíveis para administradores em `GET /api/admin/sistema`.
+
 ### Como executar e conferir a comunicação
 
 Inicie o PostgreSQL com `docker compose up -d postgres`. Depois, com o PostgreSQL disponível, inicie o serviço de recomendação e a API em terminais separados:
@@ -327,10 +332,10 @@ Execução nesta máquina: Windows x64, Node.js v24.14.0, 12 CPUs lógicas, quat
 
 | Modo | Latência HTTP mediana | Pontuação mediana | Ganho |
 |---|---:|---:|---:|
-| Sequencial (1 worker) | 568,53 ms | 258,94 ms | referência |
-| Paralelo (4 workers) | 448,69 ms | 198,34 ms | 1,27× HTTP; 1,31× na pontuação |
+| Sequencial (1 worker) | 798,00 ms | 392,16 ms | referência |
+| Paralelo (4 workers) | 718,82 ms | 272,90 ms | 1,11× HTTP; 1,44× na pontuação |
 
-O trecho paralelo reduz o tempo de pontuação em aproximadamente **23,4%**; a resposta HTTP completa melhora **21,1%**. A diferença ocorre porque a transferência e serialização do catálogo também consomem tempo e não são paralelizadas. Em catálogos pequenos, esse custo pode superar o benefício de dividir o trabalho; a separação foi escolhida para isolar e escalar o cálculo quando o volume de candidatos cresce. Os tempos são uma medição local e não representam uma garantia de produção.
+O trecho paralelo reduz o tempo de pontuação em aproximadamente **30,4%**; a resposta HTTP completa melhora **9,9%**. A diferença ocorre porque a transferência e serialização do catálogo também consomem tempo e não são paralelizadas. Em catálogos pequenos, esse custo pode superar o benefício de dividir o trabalho; a separação foi escolhida para isolar e escalar o cálculo quando o volume de candidatos cresce. Os tempos são uma medição local e não representam uma garantia de produção.
 
 O benchmark registra a comunicação executada, por exemplo:
 

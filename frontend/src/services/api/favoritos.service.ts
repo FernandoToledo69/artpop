@@ -1,3 +1,5 @@
+import { hasStoredSession } from './auth-session';
+import { apiFetch, isApiConfigured } from './client';
 import { getUserScopedStorageKey } from './user-storage';
 
 const FAVORITES_STORAGE_KEY = 'origem:favorites';
@@ -27,4 +29,20 @@ export function toggleFavorite(productId: string): string[] {
 		: [...favoriteIds, productId];
 	localStorage.setItem(getFavoritesStorageKey(), JSON.stringify(nextFavorites));
 	return nextFavorites;
+}
+
+export async function fetchFavoriteIds(): Promise<string[]> {
+	if (isApiConfigured() && hasStoredSession()) {
+		return apiFetch<string[]>('/api/favoritos');
+	}
+	return readFavoriteIds();
+}
+
+export async function toggleFavoriteOnServer(productId: string): Promise<string[]> {
+	if (isApiConfigured() && hasStoredSession()) {
+		return apiFetch<string[]>(`/api/favoritos/${encodeURIComponent(productId)}`, {
+			method: 'PUT',
+		});
+	}
+	return toggleFavorite(productId);
 }
