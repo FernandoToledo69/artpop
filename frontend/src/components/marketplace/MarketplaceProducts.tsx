@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchCatalogProducts } from '../../services/api/produtos.service';
 import { Product } from '../../types/produto';
 import { demoProducts } from '../../mocks/products';
-import { readFavoriteIds, toggleFavorite } from '../../services/api/favoritos.service';
+import { fetchFavoriteIds, toggleFavoriteOnServer } from '../../services/api/favoritos.service';
 import LoadingState from '../feedback/LoadingState';
 import ErrorState from '../feedback/ErrorState';
 import { filterProductsByMunicipality, municipalities, sortProductsByOrder } from './marketplace-filters';
@@ -31,14 +31,14 @@ export default function MarketplaceProducts() {
       .then(setProducts)
       .catch((error: unknown) => setLoadError(error instanceof Error ? error.message : 'Não foi possível carregar a vitrine.'))
       .finally(() => setIsLoading(false));
-    setFavoriteIds(readFavoriteIds());
+    fetchFavoriteIds().then(setFavoriteIds).catch(() => setFavoriteIds([]));
     setQuery(new URLSearchParams(window.location.search).get('q') ?? '');
   }, []);
 
   function handleFavorite(event: MouseEvent<HTMLButtonElement>, productId: string) {
     event.preventDefault();
     event.stopPropagation();
-    setFavoriteIds(toggleFavorite(productId));
+    void toggleFavoriteOnServer(productId).then(setFavoriteIds);
   }
 
   const techniques = useMemo(() => ['Todas as técnicas', ...Array.from(new Set(products.map((product) => product.technique))).sort()], [products]);

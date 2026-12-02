@@ -2,10 +2,13 @@
 // Found by /qa on 2026-11-29
 // Report: ../../../.gstack/tmp/qa-reports/run-20261129T233403Z/qa-report-postgresql-2026-11-29.md
 
+require('dotenv/config');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const baseUrl = process.env.QA_API_URL ?? 'http://127.0.0.1:3339';
+let baseUrl = process.env.QA_API_URL ?? '';
+let server;
+let prisma;
 
 async function request(path, { method = 'GET', body, token } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -28,7 +31,41 @@ async function request(path, { method = 'GET', body, token } = {}) {
   };
 }
 
-test('artisan address fields persist in the private profile and stay out of public profiles', async () => {
+test.before(async () => {
+  if (baseUrl) return;
+  const dbModule = require('../dist/config/database.js');
+  prisma = dbModule.prisma;
+  try {
+    await prisma.$connect();
+  } catch {
+    prisma = null;
+    return;
+  }
+  const { app } = require('../dist/app.js');
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      baseUrl = `http://127.0.0.1:${address.port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (prisma) {
+    await prisma.$disconnect();
+  }
+});
+
+test('artisan address fields persist in the private profile and stay out of public profiles', async (t) => {
+  if (!baseUrl) {
+    t.skip('PostgreSQL não está disponível e QA_API_URL não foi informada.');
+    return;
+  }
+
   const login = await request('/api/auth/login', {
     method: 'POST',
     body: { email: 'ana.lima@email.com', password: '123456' },

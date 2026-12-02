@@ -245,7 +245,7 @@ Os serviços selecionam o backend quando `NEXT_PUBLIC_API_URL` está configurada
 | Finalizar compra, listar pedidos e alterar status | `pedidos.service.ts` | API REST transacional ou `localStorage` |
 | Painel e curadoria administrativa | `admin.service.ts` | API REST autenticada ou dados locais |
 | Calcular frete (simulado) | `carrinho.service.ts` | Cálculo local por CEP |
-| Aplausos/favoritos | `favoritos.service.ts` | `localStorage` (`origem:favorites`) |
+| Aplausos/favoritos | `favoritos.service.ts` | API REST autenticada (`/api/favoritos`) ou `localStorage` |
 | Cadastro e login | `auth.service.ts` | API REST ou `localStorage` |
 | Pix e métodos de pagamento | `PaymentForm.tsx` / `pedidos.service.ts` | Simulação; sem gateway real |
 

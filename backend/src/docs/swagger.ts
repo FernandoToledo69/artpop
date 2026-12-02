@@ -41,6 +41,8 @@ export const swaggerDocument = {
     '/usuarios/perfil': { get: { summary: 'Obter perfil', responses: { 200: { description: 'Perfil' } } }, patch: { summary: 'Atualizar perfil', responses: { 200: { description: 'Perfil atualizado' } } } },
     '/avaliacoes': { get: { security: [], summary: 'Listar avaliações', responses: { 200: { description: 'Avaliações' } } }, post: { summary: 'Criar avaliação', responses: { 201: { description: 'Avaliação criada' } } } },
     '/recomendacoes': { get: { security: [], summary: 'Recomendar produtos', responses: { 200: { description: 'Produtos recomendados' } } } },
+    '/favoritos': { get: { summary: 'Listar IDs de obras favoritadas pelo usuário', responses: { 200: { description: 'Lista de IDs' } } } },
+    '/favoritos/{productId}': { put: { summary: 'Alternar favorito de uma obra', responses: { 200: { description: 'Lista atualizada de IDs' } } } },
     '/admin/indicadores': { get: { summary: 'Indicadores administrativos (com cache TTL)', responses: { 200: { description: 'Indicadores' } } } },
     '/admin/pedidos': { get: { summary: 'Listar pedidos para administração', responses: { 200: { description: 'Pedidos' } } } },
     '/admin/sistema': { get: { summary: 'Métricas de cache e filas assíncronas', responses: { 200: { description: 'Estado de cache e filas' } } } },
