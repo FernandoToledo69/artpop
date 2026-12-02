@@ -5,22 +5,41 @@ import { authMiddleware } from '../middlewares/auth.middleware';
 import { roleMiddleware } from '../middlewares/role.middleware';
 import { AppError } from '../utils/AppError';
 import { sendArtisanRejectionEmail } from '../services/email.service';
+import { getCacheStats, getCachedIndicators, invalidateCatalogCache, invalidateIndicatorsCache } from '../cache/catalog.cache';
+import { AdminIndicators, refreshAdminIndicators } from '../jobs/updateIndicators.job';
+import { enqueueNotification, getRecentNotifications, notificationQueue } from '../queues/notification.queue';
+import { orderQueue } from '../queues/order.queue';
+import { imageProcessingQueue } from '../jobs/processImages.job';
 
 export const adminRoutes = Router();
 adminRoutes.use(authMiddleware, roleMiddleware('ADMIN'));
 
 adminRoutes.get('/indicadores', async (_req, res, next) => {
   try {
-    const [users, artisans, products, orders] = await Promise.all([
-      prisma.user.count(),
-      prisma.artisan.count(),
-      prisma.product.count(),
-      prisma.order.count(),
-    ]);
-    res.json({ users, artisans, products, orders });
+    const cached = getCachedIndicators<AdminIndicators>();
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+    const indicators = await refreshAdminIndicators();
+    res.setHeader('X-Cache', 'MISS');
+    res.json(indicators);
   } catch (error) {
     next(error);
   }
+});
+
+adminRoutes.get('/sistema', (_req, res) => {
+  res.json({
+    cache: getCacheStats(),
+    queues: [
+      orderQueue.getMetrics(),
+      notificationQueue.getMetrics(),
+      imageProcessingQueue.getMetrics(),
+    ],
+    recentNotifications: getRecentNotifications(),
+  });
 });
 
 adminRoutes.get('/pedidos', async (_req, res, next) => {
@@ -77,6 +96,17 @@ adminRoutes.patch('/artesaos/:id/moderacao', async (req, res, next) => {
     if (result.count === 0) throw new AppError(409, 'Este cadastro já foi moderado.');
 
     const updatedArtisan = await prisma.artisan.findUnique({ where: { id: artisan.id } });
+    invalidateCatalogCache();
+    invalidateIndicatorsCache();
+    if (data.status === 'ACTIVE') {
+      enqueueNotification({
+        type: 'ARTISAN_APPROVED',
+        recipientEmail: artisan.user.email,
+        recipientName: artisan.name,
+        referenceId: artisan.id,
+        summary: 'Cadastro de artesão aprovado pela curadoria.',
+      });
+    }
     res.json(updatedArtisan);
   } catch (error) {
     next(error);

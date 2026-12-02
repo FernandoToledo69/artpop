@@ -2,12 +2,21 @@ import { Router } from 'express';
 import { prisma } from '../config/database';
 import { requestRecommendations } from '../integrations/recommendation.client';
 import { RecommendationProduct } from '../recommendation-service/recommendation.types';
+import { mapPublicProduct, PublicProductDTO } from '../utils/format.Response';
+import { getCachedRecommendations, setCachedRecommendations } from '../cache/catalog.cache';
 
 export const recommendationRoutes = Router();
 
 recommendationRoutes.get('/', async (req, res, next) => {
   try {
     const productId = typeof req.query.productId === 'string' ? req.query.productId : undefined;
+    const cached = getCachedRecommendations<PublicProductDTO[]>(productId);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+
     const base = productId
       ? await prisma.product.findFirst({
         where: { id: productId, artisan: { is: { status: 'ACTIVE' } } },
@@ -22,29 +31,11 @@ recommendationRoutes.get('/', async (req, res, next) => {
       include: { artisan: true },
       orderBy: { createdAt: 'desc' },
     });
-    const toPublicProduct = (product: typeof products[number]) => ({
-      id: product.id,
-      title: product.title,
-      category: product.category.toLowerCase(),
-      technique: product.technique,
-      description: product.description,
-      price: Number(product.price),
-      stock: product.stock,
-      weightKg: product.weightKg,
-      lengthCm: product.lengthCm,
-      widthCm: product.widthCm,
-      heightCm: product.heightCm,
-      mainImage: product.mainImage,
-      additionalImages: product.additionalImages,
-      shippingMeasurementsEstimated: product.shippingEstimated,
-      createdAt: product.createdAt.toISOString(),
-      artisanId: product.artisanId,
-      artisanName: product.artisan.name,
-      artisanCity: product.artisan.city,
-      artisanBio: product.artisan.bio,
-    });
     if (!base) {
-      res.json(products.slice(0, 8).map(toPublicProduct));
+      const fallback = products.slice(0, 8).map(mapPublicProduct);
+      setCachedRecommendations(fallback, productId);
+      res.setHeader('X-Cache', 'MISS');
+      res.json(fallback);
       return;
     }
 
@@ -64,8 +55,10 @@ recommendationRoutes.get('/', async (req, res, next) => {
     const productsById = new Map(products.map((product) => [product.id, product]));
     const recommendedProducts = result.recommendations.flatMap(({ id }) => {
       const product = productsById.get(id);
-      return product ? [toPublicProduct(product)] : [];
+      return product ? [mapPublicProduct(product)] : [];
     });
+    setCachedRecommendations(recommendedProducts, productId);
+    res.setHeader('X-Cache', 'MISS');
     res.json(recommendedProducts);
   } catch (error) {
     next(error);

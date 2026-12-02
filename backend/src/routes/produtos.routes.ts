@@ -5,6 +5,15 @@ import { prisma } from '../config/database';
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { roleMiddleware } from '../middlewares/role.middleware';
 import { AppError } from '../utils/AppError';
+import { mapPublicProduct, PublicProductDTO } from '../utils/format.Response';
+import {
+  getCachedCatalog,
+  getCachedProduct,
+  invalidateCatalogCache,
+  setCachedCatalog,
+  setCachedProduct,
+} from '../cache/catalog.cache';
+import { enqueueProductImageProcessing } from '../jobs/processImages.job';
 
 export const productRoutes = Router();
 
@@ -32,34 +41,19 @@ const productSchema = z.object({
   shippingEstimated: z.boolean().optional(),
 });
 
-function mapProduct(product: any) {
-  return {
-    id: product.id,
-    title: product.title,
-    category: product.category.toLowerCase(),
-    technique: product.technique,
-    description: product.description,
-    price: Number(product.price),
-    stock: product.stock,
-    weightKg: product.weightKg,
-    lengthCm: product.lengthCm,
-    widthCm: product.widthCm,
-    heightCm: product.heightCm,
-    mainImage: product.mainImage,
-    additionalImages: product.additionalImages,
-    shippingMeasurementsEstimated: product.shippingEstimated,
-    createdAt: product.createdAt.toISOString(),
-    artisanId: product.artisanId,
-    artisanName: product.artisan.name,
-    artisanCity: product.artisan.city,
-    artisanBio: product.artisan.bio,
-  };
-}
-
 productRoutes.get('/', async (req, res, next) => {
   try {
-    const category = typeof req.query.category === 'string' ? categoryMap[req.query.category] : undefined;
+    const rawCategory = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const category = rawCategory ? categoryMap[rawCategory] : undefined;
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+
+    const cached = getCachedCatalog<PublicProductDTO[]>(rawCategory, search);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+
     const products = await prisma.product.findMany({
       where: {
         artisan: { is: { status: 'ACTIVE' } },
@@ -73,7 +67,10 @@ productRoutes.get('/', async (req, res, next) => {
       include: { artisan: true },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(products.map(mapProduct));
+    const mapped = products.map(mapPublicProduct);
+    setCachedCatalog(mapped, rawCategory, search);
+    res.setHeader('X-Cache', 'MISS');
+    res.json(mapped);
   } catch (error) {
     next(error);
   }
@@ -81,12 +78,23 @@ productRoutes.get('/', async (req, res, next) => {
 
 productRoutes.get('/:id', async (req, res, next) => {
   try {
+    const productId = String(req.params.id);
+    const cached = getCachedProduct<PublicProductDTO>(productId);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      res.json(cached);
+      return;
+    }
+
     const product = await prisma.product.findFirst({
-      where: { id: String(req.params.id), artisan: { is: { status: 'ACTIVE' } } },
+      where: { id: productId, artisan: { is: { status: 'ACTIVE' } } },
       include: { artisan: true },
     });
     if (!product) throw new AppError(404, 'Produto não encontrado.');
-    res.json(mapProduct(product));
+    const mapped = mapPublicProduct(product);
+    setCachedProduct(productId, mapped);
+    res.setHeader('X-Cache', 'MISS');
+    res.json(mapped);
   } catch (error) {
     next(error);
   }
@@ -105,7 +113,13 @@ productRoutes.post('/', authMiddleware, roleMiddleware('ARTISAN'), async (req, r
       },
       include: { artisan: true },
     });
-    res.status(201).json(mapProduct(product));
+    invalidateCatalogCache();
+    enqueueProductImageProcessing({
+      productId: product.id,
+      mainImage: product.mainImage,
+      additionalImages: product.additionalImages,
+    });
+    res.status(201).json(mapPublicProduct(product));
   } catch (error) {
     next(error);
   }
@@ -126,7 +140,15 @@ productRoutes.patch('/:id', authMiddleware, roleMiddleware('ARTISAN'), async (re
       },
       include: { artisan: true },
     });
-    res.json(mapProduct(updated));
+    invalidateCatalogCache(product.id);
+    if (data.mainImage || data.additionalImages) {
+      enqueueProductImageProcessing({
+        productId: updated.id,
+        mainImage: updated.mainImage,
+        additionalImages: updated.additionalImages,
+      });
+    }
+    res.json(mapPublicProduct(updated));
   } catch (error) {
     next(error);
   }
@@ -140,6 +162,7 @@ productRoutes.delete('/:id', authMiddleware, roleMiddleware('ARTISAN', 'ADMIN'),
       throw new AppError(404, 'Produto não encontrado.');
     }
     await prisma.product.delete({ where: { id: product.id } });
+    invalidateCatalogCache(product.id);
     res.status(204).send();
   } catch (error) {
     next(error);

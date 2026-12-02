@@ -4,6 +4,8 @@ import { prisma } from '../config/database';
 import { authMiddleware } from '../middlewares/auth.middleware';
 import { roleMiddleware } from '../middlewares/role.middleware';
 import { AppError } from '../utils/AppError';
+import { invalidateCatalogCache } from '../cache/catalog.cache';
+import { enqueueOrderCreated } from '../queues/order.queue';
 
 export const orderRoutes = Router();
 orderRoutes.use(authMiddleware);
@@ -144,7 +146,26 @@ orderRoutes.post('/checkout', async (req, res, next) => {
       await tx.cartItem.deleteMany({ where: { userId: req.auth!.sub } });
       return created;
     }, { isolationLevel: 'Serializable' });
-    res.status(201).json(mapOrder(order));
+
+    for (const item of order.items) {
+      invalidateCatalogCache(item.productId);
+    }
+    const buyer = await prisma.user.findUnique({
+      where: { id: req.auth!.sub },
+      select: { name: true, email: true },
+    });
+    const mappedOrder = mapOrder(order);
+    enqueueOrderCreated({
+      orderId: order.id,
+      orderNumber: order.number,
+      userId: req.auth!.sub,
+      buyerName: buyer?.name ?? 'Comprador',
+      buyerEmail: buyer?.email ?? '',
+      total: mappedOrder.total,
+      productIds: order.items.map((item) => item.productId),
+    });
+
+    res.status(201).json(mappedOrder);
   } catch (error) {
     next(error);
   }

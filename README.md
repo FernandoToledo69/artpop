@@ -47,7 +47,7 @@ Disciplinas ministradas pelo Professor David Cunha.
 
 ### Backend
 
-O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel e documentação OpenAPI. Cache, filas, gateway de pagamento e integração real de frete ainda não fazem parte dos fluxos implementados.
+O diretório `backend/` contém uma API REST em Express, Prisma ORM, PostgreSQL, autenticação JWT, autorização por papel, cache em memória com TTL e invalidação automática, filas assíncronas e jobs em segundo plano, além de documentação OpenAPI. Gateway de pagamento e integração real de frete ainda não fazem parte dos fluxos implementados.
 
 ## Como executar localmente
 
@@ -288,6 +288,11 @@ O frontend usa `GET /api/recomendacoes?productId=<id>` quando `NEXT_PUBLIC_API_U
 - Distribuição da pontuação em workers: [`backend/src/recommendation-service/scoring.ts`](backend/src/recommendation-service/scoring.ts) e [`backend/src/recommendation-service/scoring.worker.ts`](backend/src/recommendation-service/scoring.worker.ts).
 - Integração na página de produto: [`frontend/src/services/api/recomendacoes.services.ts`](frontend/src/services/api/recomendacoes.services.ts) e [`frontend/src/components/marketplace/ProductDetail.tsx`](frontend/src/components/marketplace/ProductDetail.tsx).
 - Benchmark reproduzível: [`backend/src/scripts/benchmark-recommendations.ts`](backend/src/scripts/benchmark-recommendations.ts).
+
+### Cache e processamento assíncrono
+
+- **Cache TTL (`backend/src/cache/` e `backend/src/config/cache.ts`):** aplicado na listagem/busca do catálogo (`GET /api/produtos`), detalhes de produto (`GET /api/produtos/:id`), recomendações (`GET /api/recomendacoes`) e indicadores administrativos (`GET /api/admin/indicadores`) para reduzir consultas repetidas ao PostgreSQL e chamadas redundantes ao serviço de recomendação. As respostas expõem `X-Cache: HIT | MISS` e o cache é invalidado automaticamente em criações, edições, exclusões, checkout e moderação de artesãos.
+- **Filas e jobs assíncronos (`backend/src/queues/` e `backend/src/jobs/`):** fila `orderQueue` para pós-processamento não bloqueante do checkout (invalidação de cache e disparo na `notificationQueue`), job `processImages` na publicação/edição de obras e job periódico `updateIndicators` para manter indicadores aquecidos. Métricas disponíveis para administradores em `GET /api/admin/sistema`.
 
 ### Como executar e conferir a comunicação
 
