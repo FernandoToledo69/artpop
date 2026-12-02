@@ -8,6 +8,7 @@
     "start": "node dist/server.js",
     "start:worker": "node dist/worker.js",
     "start:recommendations": "node dist/recommendation-service/server.js",
+    "test": "node --test tests/*.test.cjs",
     "benchmark:recommendations": "npm run prisma:generate && npm run build && node dist/scripts/benchmark-recommendations.js",
     "prisma:generate": "prisma generate --schema src/database/prisma/schema.prisma",
     "prisma:migrate": "prisma migrate dev --schema src/database/prisma/schema.prisma",
