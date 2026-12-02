@@ -2,7 +2,7 @@ import { getCachedRecommendations, setCachedRecommendations } from '../cache/cat
 import { requestRecommendations } from '../integrations/recommendation.client';
 import { RecommendationProduct } from '../recommendation-service/recommendation.types';
 import { produtosRepository } from '../repositories/produtos.repository';
-import { mapPublicProduct, PublicProductDTO } from '../utils/format.Response';
+import { mapPublicProduct, PublicProductDTO } from '../utils/formatResponse';
 
 export const recomendacoesService = {
   async list(productId?: string): Promise<{ items: PublicProductDTO[]; cacheHit: boolean }> {

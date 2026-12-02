@@ -21,6 +21,7 @@ export interface SharedStoreClient {
   rpush(key: string, value: string): Promise<void>;
   lpop(key: string): Promise<string | null>;
   llen(key: string): Promise<number>;
+  ping(): Promise<boolean>;
   clear(): Promise<void>;
   getStats(): CacheStats;
 }
@@ -131,6 +132,10 @@ export class MemoryCacheClient implements SharedStoreClient {
 
   async llen(key: string): Promise<number> {
     return this.lists.get(key)?.length ?? 0;
+  }
+
+  async ping(): Promise<boolean> {
+    return true;
   }
 
   async clear(): Promise<void> {
@@ -268,6 +273,15 @@ export class RedisRespClient implements SharedStoreClient {
       return typeof len === 'number' ? len : 0;
     } catch {
       return this.fallback.llen(key);
+    }
+  }
+
+  async ping(): Promise<boolean> {
+    try {
+      const reply = await this.sendCommand(['PING']);
+      return reply === 'PONG';
+    } catch {
+      return false;
     }
   }
 

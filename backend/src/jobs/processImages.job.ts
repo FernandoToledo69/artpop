@@ -1,4 +1,5 @@
 import { AsyncQueue } from '../queues/queue.client';
+import { logger } from '../utils/logger';
 
 export interface ProcessImagesJobPayload {
   productId: string;
@@ -39,9 +40,7 @@ export const imageProcessingQueue = new AsyncQueue<ProcessImagesJobPayload>(
   'process-images',
   async (payload) => {
     const summary = summarizeProductImages(payload);
-    console.info(
-      `[ProcessImagesJob] Produto ${summary.productId}: ${summary.validCount}/${summary.totalImages} imagens validadas (${summary.estimatedBytes} bytes).`,
-    );
+    logger.info('Imagens do produto validadas em segundo plano', { ...summary });
   },
 );
 

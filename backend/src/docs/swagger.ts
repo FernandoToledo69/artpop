@@ -13,7 +13,8 @@ export const swaggerDocument = {
   },
   security: [{ bearerAuth: [] }],
   paths: {
-    '/health': { get: { security: [], summary: 'Estado da API', responses: { 200: { description: 'API operacional' } } } },
+    '/health': { get: { security: [], summary: 'Liveness da API', responses: { 200: { description: 'API operacional' } } } },
+    '/ready': { get: { security: [], summary: 'Readiness da API (PostgreSQL e Redis)', responses: { 200: { description: 'Dependências prontas' }, 503: { description: 'Dependência indisponível' } } } },
     '/auth/register': { post: { security: [], summary: 'Cadastrar usuário', responses: { 201: { description: 'Usuário criado' } } } },
     '/auth/login': { post: { security: [], summary: 'Autenticar usuário', responses: { 200: { description: 'Token JWT e usuário' } } } },
     '/auth/refresh': { post: { security: [], summary: 'Renovar token de acesso usando o cookie de refresh', responses: { 200: { description: 'Novo token de acesso' }, 401: { description: 'Sessão expirada' } } } },

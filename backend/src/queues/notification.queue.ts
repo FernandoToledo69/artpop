@@ -1,4 +1,5 @@
 import { AsyncQueue } from './queue.client';
+import { logger } from '../utils/logger';
 
 export interface NotificationJobPayload {
   type: 'ORDER_CREATED' | 'ARTISAN_APPROVED';
@@ -20,9 +21,12 @@ export const notificationQueue = new AsyncQueue<NotificationJobPayload>(
     if (notificationLog.length > 100) {
       notificationLog.shift();
     }
-    console.info(
-      `[NotificationQueue] ${payload.type} para ${payload.recipientName} (ref=${payload.referenceId}): ${payload.summary}`,
-    );
+    logger.info('Notificação processada pela fila', {
+      type: payload.type,
+      recipientName: payload.recipientName,
+      referenceId: payload.referenceId,
+      summary: payload.summary,
+    });
   },
 );
 

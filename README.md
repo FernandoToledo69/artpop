@@ -201,7 +201,7 @@ Para a fila de curadoria, configure `NEXT_PUBLIC_API_URL` no frontend e os parâ
   - `auth.service.ts` — Cadastro, login, logout, expiração de sessão e limitação de tentativas.
   - `pedidos.service.ts` — Pedidos, tokenização simulada, Pix, cartões e proteção de compra autenticada.
   - `artesoes.service.ts` — Listagem e consulta de perfis públicos de artesãos.
-  - `recomendacoes.services.ts` — Produtos relacionados.
+  - `recomendacoes.service.ts` — Produtos relacionados.
   - `admin.service.ts` — Indicadores, catálogo e atualização de status de pedidos.
   - `client.ts` — Cliente HTTP com JWT, refresh de sessão e tratamento de erros.
 - Dados mockados em `src/mocks/products.ts` simulando obras de diferentes artesãos, cidades e categorias.
@@ -286,7 +286,7 @@ O frontend usa `GET /api/recomendacoes?productId=<id>` quando `NEXT_PUBLIC_API_U
 - Endpoint REST do catálogo: [`backend/src/routes/recomendacoes.routes.ts`](backend/src/routes/recomendacoes.routes.ts).
 - Servidor de recomendações: [`backend/src/recommendation-service/server.ts`](backend/src/recommendation-service/server.ts).
 - Distribuição da pontuação em workers: [`backend/src/recommendation-service/scoring.ts`](backend/src/recommendation-service/scoring.ts) e [`backend/src/recommendation-service/scoring.worker.ts`](backend/src/recommendation-service/scoring.worker.ts).
-- Integração na página de produto: [`frontend/src/services/api/recomendacoes.services.ts`](frontend/src/services/api/recomendacoes.services.ts) e [`frontend/src/components/marketplace/ProductDetail.tsx`](frontend/src/components/marketplace/ProductDetail.tsx).
+- Integração na página de produto: [`frontend/src/services/api/recomendacoes.service.ts`](frontend/src/services/api/recomendacoes.service.ts) e [`frontend/src/components/marketplace/ProductDetail.tsx`](frontend/src/components/marketplace/ProductDetail.tsx).
 - Benchmark reproduzível: [`backend/src/scripts/benchmark-recommendations.ts`](backend/src/scripts/benchmark-recommendations.ts).
 
 ### Cache e processamento assíncrono

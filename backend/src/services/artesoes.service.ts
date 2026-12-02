@@ -1,10 +1,13 @@
+import { Prisma } from '@prisma/client';
 import { invalidateCatalogCache, invalidateIndicatorsCache } from '../cache/catalog.cache';
 import { enqueueNotification } from '../queues/notification.queue';
 import { artesoesRepository } from '../repositories/artesoes.repository';
 import { AppError } from '../utils/AppError';
 import { sendArtisanRejectionEmail } from './email.service';
 
-function mapPublicArtisan(artisan: any) {
+type ArtisanWithProducts = Prisma.ArtisanGetPayload<{ include: { products: true } }>;
+
+function mapPublicArtisan(artisan: ArtisanWithProducts) {
   return {
     id: artisan.id,
     name: artisan.name,
@@ -13,7 +16,7 @@ function mapPublicArtisan(artisan: any) {
     phone: artisan.phone,
     bio: artisan.bio,
     avatarImage: artisan.avatarImage,
-    products: artisan.products.map((product: any) => ({
+    products: artisan.products.map((product) => ({
       id: product.id,
       title: product.title,
       technique: product.technique,

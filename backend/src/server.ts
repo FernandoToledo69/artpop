@@ -1,16 +1,19 @@
 import 'dotenv/config';
 import { app } from './app';
 import { cacheConfig } from './config/cache';
-import { env } from './config/env';
 import { prisma } from './config/database';
+import { env } from './config/env';
 import { startIndicatorsJob, stopIndicatorsJob } from './jobs/updateIndicators.job';
+import { logger } from './utils/logger';
 
 async function start() {
   await prisma.$connect();
   if (!cacheConfig.redisUrl) {
     startIndicatorsJob();
   }
-  const server = app.listen(env.port, () => console.log(`Artpop API ouvindo na porta ${env.port}`));
+  const server = app.listen(env.port, () => {
+    logger.info('Artpop API iniciada', { port: env.port, redis: Boolean(cacheConfig.redisUrl) });
+  });
 
   const shutdown = () => {
     stopIndicatorsJob();
@@ -26,7 +29,7 @@ async function start() {
 
 start().catch(async (error) => {
   stopIndicatorsJob();
-  console.error('Falha ao iniciar o backend:', error);
+  logger.error('Falha ao iniciar o backend', { error: error instanceof Error ? error.message : String(error) });
   await prisma.$disconnect();
   process.exit(1);
 });

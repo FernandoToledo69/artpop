@@ -1,6 +1,7 @@
 import { cacheConfig } from '../config/cache';
 import { queueConfig } from '../config/queue';
 import { cacheClient } from '../cache/redis.client';
+import { logger } from '../utils/logger';
 
 export interface QueueJob<T> {
   id: string;
@@ -54,7 +55,7 @@ export class AsyncQueue<T> {
 
     if (this.usesRedis) {
       void cacheClient.rpush(this.redisKey, JSON.stringify(job)).catch((error) => {
-        console.error(`[Queue:${this.name}] Falha ao enfileirar no Redis:`, error);
+        logger.error('Falha ao enfileirar job no Redis', { queue: this.name, error: String(error) });
       });
       return job;
     }
@@ -89,7 +90,7 @@ export class AsyncQueue<T> {
         await this.executeJob(job);
       }
     } catch (error) {
-      console.error(`[Queue:${this.name}] Erro no consumidor Redis:`, error);
+      logger.error('Erro no consumidor Redis', { queue: this.name, error: String(error) });
     } finally {
       this.consuming = false;
     }
@@ -150,7 +151,12 @@ export class AsyncQueue<T> {
       } catch (error) {
         if (job.attempts > queueConfig.maxRetries) {
           this.failedCount += 1;
-          console.error(`[Queue:${this.name}] Job ${job.id} falhou após ${job.attempts} tentativa(s):`, error);
+          logger.error('Job falhou após retentativas', {
+            queue: this.name,
+            jobId: job.id,
+            attempts: job.attempts,
+            error: String(error),
+          });
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, queueConfig.retryDelayMs));

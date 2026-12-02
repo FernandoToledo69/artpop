@@ -7,7 +7,7 @@ import { Product } from '../../types/produto';
 import { demoProducts } from '../../mocks/products';
 import { addProductToCart } from '../../services/api/carrinho.service';
 import ShippingCalculator from '../carrinho/ShippingCalculator';
-import { fetchRelatedProducts } from '../../services/api/recomendacoes.services';
+import { fetchRelatedProducts } from '../../services/api/recomendacoes.service';
 import { isApiConfigured } from '../../services/api/client';
 import ProfileAvatar from '../ui/ProfileAvatar';
 import LoadingState from '../feedback/LoadingState';

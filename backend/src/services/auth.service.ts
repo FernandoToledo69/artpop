@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { cacheClient } from '../cache/redis.client';
 import { env } from '../config/env';
 import { prisma } from '../config/database';
 import { usuariosRepository } from '../repositories/usuarios.repository';
@@ -8,6 +9,12 @@ import { AppError } from '../utils/AppError';
 
 const refreshSessionTtlMs = 30 * 24 * 60 * 60 * 1000;
 const accessTokenLifetime = '15m';
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+
+function loginAttemptKey(email: string): string {
+  return `auth:attempts:${email.toLowerCase()}`;
+}
 
 export interface AuthenticatedUser {
   id: string;
@@ -77,10 +84,20 @@ export const authService = {
   },
 
   async login(email: string, password: string) {
-    const user = await usuariosRepository.findByEmailWithArtisan(email.toLowerCase());
+    const normalizedEmail = email.toLowerCase();
+    const attemptKey = loginAttemptKey(normalizedEmail);
+    const attempts = (await cacheClient.get<number>(attemptKey)) ?? 0;
+    if (attempts >= MAX_LOGIN_ATTEMPTS) {
+      throw new AppError(429, 'Muitas tentativas inválidas. Aguarde alguns minutos antes de tentar novamente.');
+    }
+
+    const user = await usuariosRepository.findByEmailWithArtisan(normalizedEmail);
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      await cacheClient.set(attemptKey, attempts + 1, LOGIN_LOCKOUT_MS);
       throw new AppError(401, 'E-mail ou senha inválidos.');
     }
+
+    await cacheClient.del(attemptKey);
     return this.createSession(user);
   },
 

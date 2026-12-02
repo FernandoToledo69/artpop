@@ -4,6 +4,7 @@ import { imageProcessingQueue } from './jobs/processImages.job';
 import { startIndicatorsJob, stopIndicatorsJob } from './jobs/updateIndicators.job';
 import { notificationQueue } from './queues/notification.queue';
 import { orderQueue } from './queues/order.queue';
+import { logger } from './utils/logger';
 
 async function startWorker() {
   await prisma.$connect();
@@ -11,7 +12,7 @@ async function startWorker() {
   notificationQueue.startConsumer();
   imageProcessingQueue.startConsumer();
   startIndicatorsJob();
-  console.log('Artpop worker consumidor independente iniciado.');
+  logger.info('Artpop worker consumidor independente iniciado');
 
   const shutdown = async () => {
     orderQueue.stopConsumer();
@@ -27,7 +28,7 @@ async function startWorker() {
 }
 
 startWorker().catch(async (error) => {
-  console.error('Falha ao iniciar worker independente:', error);
+  logger.error('Falha ao iniciar worker independente', { error: error instanceof Error ? error.message : String(error) });
   await prisma.$disconnect();
   process.exit(1);
 });

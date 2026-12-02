@@ -1,5 +1,4 @@
 import { Product } from '../../types/produto';
-import { demoProducts } from '../../mocks/products';
 import { readCatalogProducts } from './produtos.service';
 import { apiFetch, isApiConfigured } from './client';
 

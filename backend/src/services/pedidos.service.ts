@@ -1,8 +1,8 @@
 import { invalidateCatalogCache } from '../cache/catalog.cache';
-import { prisma } from '../config/database';
+import { calculateCouponDiscount } from '../config/coupons';
 import { enqueueOrderCreated } from '../queues/order.queue';
 import { artesoesRepository } from '../repositories/artesoes.repository';
-import { pedidosRepository } from '../repositories/pedidos.repository';
+import { OrderWithItems, pedidosRepository } from '../repositories/pedidos.repository';
 import { usuariosRepository } from '../repositories/usuarios.repository';
 import { AppError } from '../utils/AppError';
 
@@ -13,18 +13,10 @@ const statusMap: Record<string, 'PENDING' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED
   Cancelado: 'CANCELLED',
 };
 
-const couponDiscounts: Record<string, number> = {
-  ARTPOP10: 0.1,
-  BEMVINDO15: 0.15,
-  FEITOAMANO20: 0.2,
-  FRETEGRATIS: 0.05,
-  CULTURA25: 0.25,
-};
-
-function mapOrder(order: any, artisanView = false) {
+function mapOrder(order: OrderWithItems, artisanView = false) {
   const orderSubtotal = Number(order.subtotal);
   const subtotal = artisanView
-    ? order.items.reduce((total: number, item: any) => total + Number(item.price) * item.quantity, 0)
+    ? order.items.reduce((total, item) => total + Number(item.price) * item.quantity, 0)
     : orderSubtotal;
   const discount =
     artisanView && orderSubtotal > 0
@@ -44,13 +36,13 @@ function mapOrder(order: any, artisanView = false) {
         ? {
             name: order.shippingName,
             price: Number(order.shipping),
-            deliveryTime: order.deliveryTime,
+            deliveryTime: order.deliveryTime ?? undefined,
           }
         : undefined,
     payment: artisanView
       ? { brand: 'Cartão', last4: '' }
       : { brand: order.paymentBrand, last4: order.paymentLast4 },
-    items: order.items.map((item: any) => ({
+    items: order.items.map((item) => ({
       id: item.productId,
       title: item.title,
       quantity: item.quantity,
@@ -84,61 +76,12 @@ export const pedidosService = {
       payment: { brand: 'Visa' | 'Mastercard' | 'Elo' | 'Cartão' | 'Pix'; last4: string };
     },
   ) {
-    const order = await prisma.$transaction(
-      async (tx) => {
-        const cartItems = await tx.cartItem.findMany({
-          where: { userId },
-          include: { product: true },
-        });
-        if (cartItems.length === 0) throw new AppError(400, 'O carrinho está vazio.');
-
-        let subtotal = 0;
-        for (const item of cartItems) {
-          if (item.quantity > item.product.stock) {
-            throw new AppError(409, `Estoque insuficiente para ${item.product.title}.`);
-          }
-          const updated = await tx.product.updateMany({
-            where: { id: item.productId, stock: { gte: item.quantity } },
-            data: { stock: { decrement: item.quantity } },
-          });
-          if (updated.count !== 1) throw new AppError(409, 'Estoque alterado durante o checkout.');
-          subtotal += Number(item.product.price) * item.quantity;
-        }
-
-        const couponCode = data.couponCode?.toUpperCase();
-        const discount =
-          couponCode && couponDiscounts[couponCode]
-            ? Math.round(subtotal * couponDiscounts[couponCode] * 100) / 100
-            : 0;
-        const shippingPrice = data.shipping?.price ?? 0;
-
-        const created = await tx.order.create({
-          data: {
-            number: `PED-${Date.now().toString().slice(-8)}`,
-            userId,
-            subtotal,
-            discount,
-            shipping: shippingPrice,
-            shippingName: data.shipping?.name,
-            deliveryTime: data.shipping?.deliveryTime,
-            paymentBrand: data.payment.brand,
-            paymentLast4: data.payment.last4,
-            items: {
-              create: cartItems.map((item) => ({
-                productId: item.productId,
-                title: item.product.title,
-                price: item.product.price,
-                quantity: item.quantity,
-              })),
-            },
-          },
-          include: { items: true },
-        });
-        await tx.cartItem.deleteMany({ where: { userId } });
-        return created;
-      },
-      { isolationLevel: 'Serializable' },
-    );
+    const order = await pedidosRepository.createOrderWithStockDecrement({
+      userId,
+      shipping: data.shipping,
+      payment: data.payment,
+      computeDiscount: (subtotal) => calculateCouponDiscount(subtotal, data.couponCode),
+    });
 
     await Promise.all(order.items.map((item) => invalidateCatalogCache(item.productId)));
 

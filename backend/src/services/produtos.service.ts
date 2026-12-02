@@ -10,7 +10,7 @@ import { enqueueProductImageProcessing } from '../jobs/processImages.job';
 import { artesoesRepository } from '../repositories/artesoes.repository';
 import { produtosRepository } from '../repositories/produtos.repository';
 import { AppError } from '../utils/AppError';
-import { mapPublicProduct, PublicProductDTO } from '../utils/format.Response';
+import { mapPublicProduct, PublicProductDTO } from '../utils/formatResponse';
 
 const categoryMap: Record<string, ProductCategory> = {
   ceramica: 'CERAMICA',

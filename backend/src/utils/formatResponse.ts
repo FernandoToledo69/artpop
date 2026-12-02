@@ -1,3 +1,7 @@
+import { Prisma } from '@prisma/client';
+
+export type ProductWithArtisan = Prisma.ProductGetPayload<{ include: { artisan: true } }>;
+
 export interface PublicProductDTO {
   id: string;
   title: string;
@@ -20,7 +24,7 @@ export interface PublicProductDTO {
   artisanBio: string;
 }
 
-export function mapPublicProduct(product: any): PublicProductDTO {
+export function mapPublicProduct(product: ProductWithArtisan): PublicProductDTO {
   return {
     id: product.id,
     title: product.title,

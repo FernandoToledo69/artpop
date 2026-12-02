@@ -1,6 +1,7 @@
 import { prisma } from '../config/database';
 import { setCachedIndicators } from '../cache/catalog.cache';
 import { queueConfig } from '../config/queue';
+import { logger } from '../utils/logger';
 
 export interface AdminIndicators {
   users: number;
@@ -27,7 +28,7 @@ export function startIndicatorsJob(intervalMs = queueConfig.indicatorsRefreshInt
   if (timer || intervalMs <= 0) return;
   timer = setInterval(() => {
     void refreshAdminIndicators().catch((error) => {
-      console.error('[IndicatorsJob] Falha ao atualizar indicadores:', error);
+      logger.error('Falha ao atualizar indicadores em segundo plano', { error: String(error) });
     });
   }, intervalMs);
   timer.unref();

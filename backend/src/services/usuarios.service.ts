@@ -1,7 +1,7 @@
 import { usuariosRepository } from '../repositories/usuarios.repository';
 import { AppError } from '../utils/AppError';
 
-export const usuarioService = {
+export const usuariosService = {
   async getProfile(userId: string) {
     const user = await usuariosRepository.findByIdWithArtisan(userId);
     if (!user) throw new AppError(404, 'Usuário não encontrado.');
