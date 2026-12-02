@@ -19,7 +19,7 @@ export async function refreshAdminIndicators(): Promise<AdminIndicators> {
     prisma.order.count(),
   ]);
   const indicators: AdminIndicators = { users, artisans, products, orders };
-  setCachedIndicators(indicators);
+  await setCachedIndicators(indicators);
   return indicators;
 }
 

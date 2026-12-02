@@ -11,7 +11,7 @@ import { artisanModerationSchema } from '../validators/usuario.schema';
 export const adminController = {
   async indicadores(_req: Request, res: Response, next: NextFunction) {
     try {
-      const cached = getCachedIndicators<AdminIndicators>();
+      const cached = await getCachedIndicators<AdminIndicators>();
       if (cached) {
         res.setHeader('X-Cache', 'HIT');
         res.json(cached);

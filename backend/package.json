@@ -6,6 +6,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
     "start:recommendations": "node dist/recommendation-service/server.js",
     "benchmark:recommendations": "npm run prisma:generate && npm run build && node dist/scripts/benchmark-recommendations.js",
     "prisma:generate": "prisma generate --schema src/database/prisma/schema.prisma",

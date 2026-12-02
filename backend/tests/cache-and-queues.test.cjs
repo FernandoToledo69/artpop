@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const net = require('node:net');
 
 const {
   getCachedCatalog,
@@ -10,27 +11,32 @@ const {
   setCachedRecommendations,
   invalidateCatalogCache,
 } = require('../dist/cache/catalog.cache.js');
-const { cacheClient } = require('../dist/cache/redis.client.js');
+const {
+  cacheClient,
+  encodeRespCommand,
+  parseRespReply,
+  RedisRespClient,
+} = require('../dist/cache/redis.client.js');
 const { AsyncQueue } = require('../dist/queues/queue.client.js');
 const { enqueueOrderCreated, orderQueue } = require('../dist/queues/order.queue.js');
 const { getRecentNotifications, notificationQueue } = require('../dist/queues/notification.queue.js');
 const { summarizeProductImages } = require('../dist/jobs/processImages.job.js');
 
-test('cache armazena catálogo, produto e recomendações e invalida corretamente', () => {
-  cacheClient.clear();
+test('cache armazena catálogo, produto e recomendações e invalida corretamente', async () => {
+  await cacheClient.clear();
   const demoList = [{ id: 'p1', title: 'Vaso' }];
-  setCachedCatalog(demoList, 'ceramica', 'vaso');
-  setCachedProduct('p1', demoList[0]);
-  setCachedRecommendations(demoList, 'p1');
+  await setCachedCatalog(demoList, 'ceramica', 'vaso');
+  await setCachedProduct('p1', demoList[0]);
+  await setCachedRecommendations(demoList, 'p1');
 
-  assert.deepEqual(getCachedCatalog('ceramica', 'vaso'), demoList);
-  assert.deepEqual(getCachedProduct('p1'), demoList[0]);
-  assert.deepEqual(getCachedRecommendations('p1'), demoList);
+  assert.deepEqual(await getCachedCatalog('ceramica', 'vaso'), demoList);
+  assert.deepEqual(await getCachedProduct('p1'), demoList[0]);
+  assert.deepEqual(await getCachedRecommendations('p1'), demoList);
 
-  invalidateCatalogCache('p1');
-  assert.equal(getCachedCatalog('ceramica', 'vaso'), null);
-  assert.equal(getCachedProduct('p1'), null);
-  assert.equal(getCachedRecommendations('p1'), null);
+  await invalidateCatalogCache('p1');
+  assert.equal(await getCachedCatalog('ceramica', 'vaso'), null);
+  assert.equal(await getCachedProduct('p1'), null);
+  assert.equal(await getCachedRecommendations('p1'), null);
 });
 
 test('AsyncQueue processa tarefas em segundo plano e contabiliza retentativas', async () => {
@@ -53,8 +59,8 @@ test('AsyncQueue processa tarefas em segundo plano e contabiliza retentativas', 
 });
 
 test('orderQueue invalida cache do produto e dispara notificação assíncrona', async () => {
-  cacheClient.clear();
-  setCachedProduct('prod-99', { id: 'prod-99', stock: 3 });
+  await cacheClient.clear();
+  await setCachedProduct('prod-99', { id: 'prod-99', stock: 3 });
 
   enqueueOrderCreated({
     orderId: 'ord-1',
@@ -69,7 +75,7 @@ test('orderQueue invalida cache do produto e dispara notificação assíncrona',
   await orderQueue.waitUntilIdle();
   await notificationQueue.waitUntilIdle();
 
-  assert.equal(getCachedProduct('prod-99'), null);
+  assert.equal(await getCachedProduct('prod-99'), null);
   const notifications = getRecentNotifications();
   const match = notifications.find((n) => n.referenceId === 'PED-12345678');
   assert.ok(match);
@@ -88,4 +94,58 @@ test('summarizeProductImages valida fontes suportadas e calcula tamanho', () => 
   assert.equal(summary.totalImages, 3);
   assert.equal(summary.validCount, 2);
   assert.ok(summary.estimatedBytes > 0);
+});
+
+test('RedisRespClient comunica via protocolo RESP2 para cache e filas', async () => {
+  const store = new Map();
+  const lists = new Map();
+  const mockServer = net.createServer((socket) => {
+    let buffer = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length > 0) {
+        const parsed = parseRespReply(buffer, 0);
+        if (!parsed) break;
+        buffer = buffer.subarray(parsed.nextOffset);
+        const [cmd, ...args] = parsed.value;
+        const upper = String(cmd).toUpperCase();
+        if (upper === 'SET') {
+          store.set(args[0], args[1]);
+          socket.write('+OK\r\n');
+        } else if (upper === 'GET') {
+          const val = store.get(args[0]);
+          socket.write(val === undefined ? '$-1\r\n' : `$${Buffer.byteLength(val)}\r\n${val}\r\n`);
+        } else if (upper === 'RPUSH') {
+          const list = lists.get(args[0]) ?? [];
+          list.push(args[1]);
+          lists.set(args[0], list);
+          socket.write(`:${list.length}\r\n`);
+        } else if (upper === 'LPOP') {
+          const list = lists.get(args[0]) ?? [];
+          const item = list.shift();
+          socket.write(item === undefined ? '$-1\r\n' : `$${Buffer.byteLength(item)}\r\n${item}\r\n`);
+        } else {
+          socket.write('+OK\r\n');
+        }
+      }
+    });
+  });
+
+  await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+  const { port } = mockServer.address();
+
+  try {
+    const encoded = encodeRespCommand(['GET', 'chave']);
+    assert.ok(encoded.startsWith('*2\r\n$3\r\nGET\r\n'));
+
+    const client = new RedisRespClient(`redis://127.0.0.1:${port}`);
+    await client.set('catalog:test', { ok: true }, 5000);
+    assert.deepEqual(await client.get('catalog:test'), { ok: true });
+
+    await client.rpush('queue:orders', JSON.stringify({ id: 'o1' }));
+    assert.equal(await client.lpop('queue:orders'), JSON.stringify({ id: 'o1' }));
+    assert.equal(await client.lpop('queue:orders'), null);
+  } finally {
+    await new Promise((resolve) => mockServer.close(resolve));
+  }
 });

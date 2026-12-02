@@ -22,24 +22,24 @@ const categoryMap: Record<string, ProductCategory> = {
 
 export const produtosService = {
   async list(rawCategory?: string, search = ''): Promise<{ items: PublicProductDTO[]; cacheHit: boolean }> {
-    const cached = getCachedCatalog<PublicProductDTO[]>(rawCategory, search);
+    const cached = await getCachedCatalog<PublicProductDTO[]>(rawCategory, search);
     if (cached) return { items: cached, cacheHit: true };
 
     const category = rawCategory ? categoryMap[rawCategory] : undefined;
     const products = await produtosRepository.findActiveCatalog(category, search);
     const items = products.map(mapPublicProduct);
-    setCachedCatalog(items, rawCategory, search);
+    await setCachedCatalog(items, rawCategory, search);
     return { items, cacheHit: false };
   },
 
   async getById(productId: string): Promise<{ item: PublicProductDTO; cacheHit: boolean }> {
-    const cached = getCachedProduct<PublicProductDTO>(productId);
+    const cached = await getCachedProduct<PublicProductDTO>(productId);
     if (cached) return { item: cached, cacheHit: true };
 
     const product = await produtosRepository.findActiveById(productId);
     if (!product) throw new AppError(404, 'Produto não encontrado.');
     const item = mapPublicProduct(product);
-    setCachedProduct(productId, item);
+    await setCachedProduct(productId, item);
     return { item, cacheHit: false };
   },
 
@@ -66,7 +66,7 @@ export const produtosService = {
       category: categoryMap[data.category],
       artisanId: artisan.id,
     });
-    invalidateCatalogCache();
+    await invalidateCatalogCache();
     enqueueProductImageProcessing({
       productId: product.id,
       mainImage: product.mainImage,
@@ -87,7 +87,7 @@ export const produtosService = {
       ...rest,
       ...(typeof category === 'string' ? { category: categoryMap[category] } : {}),
     });
-    invalidateCatalogCache(product.id);
+    await invalidateCatalogCache(product.id);
     if (data.mainImage || data.additionalImages) {
       enqueueProductImageProcessing({
         productId: updated.id,
@@ -105,6 +105,6 @@ export const produtosService = {
       throw new AppError(404, 'Produto não encontrado.');
     }
     await produtosRepository.deleteById(product.id);
-    invalidateCatalogCache(product.id);
+    await invalidateCatalogCache(product.id);
   },
 };

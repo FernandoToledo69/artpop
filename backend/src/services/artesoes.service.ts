@@ -41,7 +41,7 @@ export const artesoesService = {
 
   async updateOwnProfile(userId: string, data: Record<string, unknown> & { name?: string; phone?: string }) {
     const updated = await artesoesRepository.updateProfileWithUser(userId, data, data.name, data.phone);
-    invalidateCatalogCache();
+    await invalidateCatalogCache();
     return updated;
   },
 
@@ -66,8 +66,7 @@ export const artesoesService = {
     if (result.count === 0) throw new AppError(409, 'Este cadastro já foi moderado.');
 
     const updated = await artesoesRepository.findById(artisan.id);
-    invalidateCatalogCache();
-    invalidateIndicatorsCache();
+    await Promise.all([invalidateCatalogCache(), invalidateIndicatorsCache()]);
     if (data.status === 'ACTIVE') {
       enqueueNotification({
         type: 'ARTISAN_APPROVED',

@@ -6,7 +6,7 @@ import { mapPublicProduct, PublicProductDTO } from '../utils/format.Response';
 
 export const recomendacoesService = {
   async list(productId?: string): Promise<{ items: PublicProductDTO[]; cacheHit: boolean }> {
-    const cached = getCachedRecommendations<PublicProductDTO[]>(productId);
+    const cached = await getCachedRecommendations<PublicProductDTO[]>(productId);
     if (cached) return { items: cached, cacheHit: true };
 
     const base = productId ? await produtosRepository.findActiveById(productId) : null;
@@ -14,7 +14,7 @@ export const recomendacoesService = {
 
     if (!base) {
       const fallback = products.slice(0, 8).map(mapPublicProduct);
-      setCachedRecommendations(fallback, productId);
+      await setCachedRecommendations(fallback, productId);
       return { items: fallback, cacheHit: false };
     }
 
@@ -38,7 +38,7 @@ export const recomendacoesService = {
       return product ? [mapPublicProduct(product)] : [];
     });
 
-    setCachedRecommendations(recommendedProducts, productId);
+    await setCachedRecommendations(recommendedProducts, productId);
     return { items: recommendedProducts, cacheHit: false };
   },
 };

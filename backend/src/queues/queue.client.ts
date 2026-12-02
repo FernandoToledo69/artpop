@@ -1,4 +1,6 @@
+import { cacheConfig } from '../config/cache';
 import { queueConfig } from '../config/queue';
+import { cacheClient } from '../cache/redis.client';
 
 export interface QueueJob<T> {
   id: string;
@@ -9,6 +11,7 @@ export interface QueueJob<T> {
 
 export interface QueueMetrics {
   name: string;
+  transport: 'memory' | 'redis';
   enqueued: number;
   processed: number;
   failed: number;
@@ -24,11 +27,21 @@ export class AsyncQueue<T> {
   private processedCount = 0;
   private failedCount = 0;
   private idleResolvers: Array<() => void> = [];
+  private consumerTimer: NodeJS.Timeout | null = null;
+  private consuming = false;
 
   constructor(
     private readonly name: string,
     private readonly handler: JobHandler<T>,
   ) {}
+
+  private get redisKey(): string {
+    return `queue:${this.name}`;
+  }
+
+  private get usesRedis(): boolean {
+    return Boolean(cacheConfig.redisUrl);
+  }
 
   enqueue(payload: T): QueueJob<T> {
     const job: QueueJob<T> = {
@@ -37,15 +50,55 @@ export class AsyncQueue<T> {
       attempts: 0,
       enqueuedAt: Date.now(),
     };
-    this.items.push(job);
     this.enqueuedCount += 1;
+
+    if (this.usesRedis) {
+      void cacheClient.rpush(this.redisKey, JSON.stringify(job)).catch((error) => {
+        console.error(`[Queue:${this.name}] Falha ao enfileirar no Redis:`, error);
+      });
+      return job;
+    }
+
+    this.items.push(job);
     this.schedule();
     return job;
+  }
+
+  startConsumer(pollIntervalMs = 500): void {
+    if (!this.usesRedis || this.consumerTimer) return;
+    this.consumerTimer = setInterval(() => {
+      void this.consumeFromRedis();
+    }, pollIntervalMs);
+    this.consumerTimer.unref();
+  }
+
+  stopConsumer(): void {
+    if (!this.consumerTimer) return;
+    clearInterval(this.consumerTimer);
+    this.consumerTimer = null;
+  }
+
+  private async consumeFromRedis(): Promise<void> {
+    if (this.consuming) return;
+    this.consuming = true;
+    try {
+      while (true) {
+        const raw = await cacheClient.lpop(this.redisKey);
+        if (!raw) break;
+        const job = JSON.parse(raw) as QueueJob<T>;
+        await this.executeJob(job);
+      }
+    } catch (error) {
+      console.error(`[Queue:${this.name}] Erro no consumidor Redis:`, error);
+    } finally {
+      this.consuming = false;
+    }
   }
 
   getMetrics(): QueueMetrics {
     return {
       name: this.name,
+      transport: this.usesRedis ? 'redis' : 'memory',
       enqueued: this.enqueuedCount,
       processed: this.processedCount,
       failed: this.failedCount,

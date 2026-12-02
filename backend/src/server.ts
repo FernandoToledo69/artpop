@@ -1,12 +1,15 @@
 import 'dotenv/config';
 import { app } from './app';
+import { cacheConfig } from './config/cache';
 import { env } from './config/env';
 import { prisma } from './config/database';
 import { startIndicatorsJob, stopIndicatorsJob } from './jobs/updateIndicators.job';
 
 async function start() {
   await prisma.$connect();
-  startIndicatorsJob();
+  if (!cacheConfig.redisUrl) {
+    startIndicatorsJob();
+  }
   const server = app.listen(env.port, () => console.log(`Artpop API ouvindo na porta ${env.port}`));
 
   const shutdown = () => {

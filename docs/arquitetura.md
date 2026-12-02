@@ -37,11 +37,12 @@ flowchart LR
   - Detalhe de produto (`GET /api/produtos/:id`) — TTL de 60s.
   - Recomendações por produto (`GET /api/recomendacoes`) — TTL de 120s.
   - Indicadores administrativos (`GET /api/admin/indicadores`) — TTL de 30s.
+- **Transporte:** quando `REDIS_URL` está configurada (como no `docker-compose.yml`), utiliza **Redis compartilhado** via protocolo RESP (`RedisRespClient`), permitindo múltiplas réplicas stateless da API. Sem `REDIS_URL`, faz fallback automático para cache em memória (`MemoryCacheClient`).
 - **Por que foi aplicado:** reduzir consultas repetitivas ao PostgreSQL e chamadas redundantes ao serviço de recomendação em endpoints de alta leitura.
 - **Invalidação:** automática nas mutações (`POST/PATCH/DELETE /api/produtos`, checkout em `POST /api/pedidos/checkout` e moderação de artesãos em `PATCH /api/admin/artesaos/:id/moderacao`). As respostas expõem o cabeçalho `X-Cache: HIT | MISS`.
 
-### 4. Processamento Assíncrono (`backend/src/queues/` e `backend/src/jobs/`)
-- **`AsyncQueue` (`queues/queue.client.ts`):** fila assíncrona em processo com agendamento não bloqueante (`setImmediate`), retentativas configuráveis e métricas de execução.
+### 4. Processamento Assíncrono (`backend/src/queues/`, `backend/src/jobs/` e `backend/src/worker.ts`)
+- **`AsyncQueue` (`queues/queue.client.ts`):** quando `REDIS_URL` está configurada, publica jobs em listas compartilhadas no Redis (`RPUSH`) para consumo pelo **processo consumidor independente** (`worker.ts` / `npm run start:worker`), mantendo as réplicas da API livres de tarefas em segundo plano. Sem `REDIS_URL`, processa em processo via `setImmediate`.
 - **Fila de pedidos (`queues/order.queue.ts`):** disparada após a confirmação do checkout para invalidar caches afetados e enfileirar a notificação do comprador sem bloquear a resposta HTTP.
 - **Fila de notificações (`queues/notification.queue.ts`):** registra e despacha notificações de pedidos criados e aprovação de artesãos.
 - **Job de imagens (`jobs/processImages.job.ts`):** valida e contabiliza payloads de imagens de produtos publicados/editados de forma assíncrona.

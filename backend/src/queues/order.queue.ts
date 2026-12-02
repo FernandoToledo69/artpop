@@ -15,10 +15,10 @@ export interface OrderCreatedJobPayload {
 export const orderQueue = new AsyncQueue<OrderCreatedJobPayload>(
   'orders',
   async (payload) => {
-    for (const productId of payload.productIds) {
-      invalidateCatalogCache(productId);
-    }
-    invalidateIndicatorsCache();
+    await Promise.all([
+      ...payload.productIds.map((productId) => invalidateCatalogCache(productId)),
+      invalidateIndicatorsCache(),
+    ]);
 
     enqueueNotification({
       type: 'ORDER_CREATED',

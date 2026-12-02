@@ -140,9 +140,7 @@ export const pedidosService = {
       { isolationLevel: 'Serializable' },
     );
 
-    for (const item of order.items) {
-      invalidateCatalogCache(item.productId);
-    }
+    await Promise.all(order.items.map((item) => invalidateCatalogCache(item.productId)));
 
     const buyer = await usuariosRepository.findContactById(userId);
     const mappedOrder = mapOrder(order);
