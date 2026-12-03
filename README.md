@@ -350,6 +350,14 @@ Os resultados brutos das repetições são registrados automaticamente em [`docs
 
 ## Deploy
 
+### Ambiente publicado (Avaliação 2)
+
+- **Frontend (Netlify):** [https://artpopstore.netlify.app](https://artpopstore.netlify.app)
+- **Backend API (Render):** [https://artpop-backend.onrender.com](https://artpop-backend.onrender.com)
+- **Documentação OpenAPI (Swagger):** [https://artpop-backend.onrender.com/api/docs](https://artpop-backend.onrender.com/api/docs)
+- **Readiness (PostgreSQL):** [https://artpop-backend.onrender.com/ready](https://artpop-backend.onrender.com/ready)
+- **Serviço de Recomendação (Render):** [https://artpop-recommendations.onrender.com/health](https://artpop-recommendations.onrender.com/health)
+
 O frontend está preparado para deploy em plataformas com suporte a Next.js.
 
 ### Vercel
@@ -385,6 +393,7 @@ Os documentos de apoio ao desenvolvimento estão disponíveis no Google Docs e f
 
 ## Evidências
 
+- **Vídeo / Screencast (fluxo completo com aba Network):** [Assistir no YouTube](https://www.youtube.com/watch?v=dn_vf_aPb9U)
 - O catálogo inicial é carregado com obras demonstrativas no componente `MarketplaceProducts`.
 - A publicação de uma obra exige os campos obrigatórios e mostra a mensagem de sucesso no próprio formulário.
 - A imagem principal e imagens adicionais são convertidas localmente para Data URLs.
