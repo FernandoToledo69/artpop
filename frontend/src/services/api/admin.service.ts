@@ -6,6 +6,18 @@ import { demoProducts } from '../../mocks/products';
 import { apiFetch, isApiConfigured } from './client';
 
 export interface AdminSnapshot { products: Product[]; orders: Order[]; artisans: ReturnType<typeof readArtisans>; }
+export interface SystemMetrics {
+  capturedAt: string;
+  operatingSystem: {
+    platform: string;
+    release: string;
+    hostname: string;
+    uptimeSeconds: number;
+  };
+  cpu: { usagePercent: number; cores: number };
+  memory: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
+  storage: { path: string; totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
+}
 export interface PendingArtisan {
   id: string;
   name: string;
@@ -46,6 +58,11 @@ export async function saveAdminOrderStatus(orderId: string, status: Order['statu
 export async function fetchPendingArtisans(): Promise<PendingArtisan[]> {
   if (!isApiConfigured()) throw new Error('Configure NEXT_PUBLIC_API_URL para acessar a fila de curadoria.');
   return apiFetch<PendingArtisan[]>('/api/admin/artesaos/pendentes');
+}
+
+export async function fetchSystemMetrics(): Promise<SystemMetrics> {
+  if (!isApiConfigured()) throw new Error('Configure NEXT_PUBLIC_API_URL para monitorar os recursos do servidor.');
+  return apiFetch<SystemMetrics>('/api/admin/recursos');
 }
 
 export async function moderateArtisan(

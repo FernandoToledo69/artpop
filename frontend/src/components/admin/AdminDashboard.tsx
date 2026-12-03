@@ -9,6 +9,7 @@ import LoadingState from '../feedback/LoadingState';
 import ErrorState from '../feedback/ErrorState';
 import { getCurrentUser } from '../../services/api/auth.service';
 import { useRouter } from 'next/navigation';
+import SystemMonitor from './SystemMonitor';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -75,6 +76,7 @@ export default function AdminDashboard() {
       </section>
       {isLoading ? <LoadingState message="Carregando o painel..." /> : loadError ? <ErrorState message={loadError} /> : (
         <>
+          <SystemMonitor />
           <section className="marketplace-grid">
             <article className="catalog-summary"><strong>{data.products.length}</strong><span> produtos</span></article>
             <article className="catalog-summary"><strong>{data.artisans.length}</strong><span> artesãos</span></article>

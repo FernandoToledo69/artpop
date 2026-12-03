@@ -7,6 +7,7 @@ import { orderQueue } from '../queues/order.queue';
 import { artesoesService } from '../services/artesoes.service';
 import { pedidosService } from '../services/pedidos.service';
 import { artisanModerationSchema } from '../validators/usuario.schema';
+import { getSystemMetrics } from '../utils/system-metrics';
 
 export const adminController = {
   async indicadores(_req: Request, res: Response, next: NextFunction) {
@@ -35,6 +36,14 @@ export const adminController = {
       ],
       recentNotifications: getRecentNotifications(),
     });
+  },
+
+  async recursos(_req: Request, res: Response, next: NextFunction) {
+    try {
+      res.json(await getSystemMetrics());
+    } catch (error) {
+      next(error);
+    }
   },
 
   async pedidos(_req: Request, res: Response, next: NextFunction) {
