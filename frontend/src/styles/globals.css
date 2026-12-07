@@ -476,5 +476,20 @@ button { background: var(--orange); } button:hover { background: #b74431; }
 .system-monitor-footnote { margin: 14px 0 0; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
 .system-monitor-error { margin: 0 0 14px; }
 .system-monitor-placeholder { color: var(--muted); font-size: 13px; }
+.system-health-grid, .system-dependency-grid, .system-queue-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.system-monitor-subsection { margin-top: 22px; }
+.system-monitor-subsection > h3 { margin: 0 0 12px; color: var(--green); font-size: 15px; }
+.system-health-card { min-width: 0; border: 1px solid var(--line); background: #fffefa; padding: 18px; }
+.system-health-card h3, .system-health-card h4 { margin: 0; color: var(--green); font-size: 14px; }
+.system-health-card h4 { font-size: 13px; }
+.system-health-card p { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.system-health-card dl { display: grid; gap: 8px; margin: 14px 0 0; }
+.system-health-card dl div { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; }
+.system-health-card dt { color: var(--muted); }
+.system-health-card dd { margin: 0; color: var(--ink); font-weight: 700; }
+.system-status-healthy { color: #368b5f !important; }
+.system-status-degraded { color: #a87516 !important; }
+.system-status-unhealthy { color: #b24435 !important; }
 @media (max-width: 850px) { .system-resource-grid, .system-chart-grid { grid-template-columns: 1fr; } }
-@media (max-width: 700px) { .system-monitor { padding: 28px 22px; } .system-monitor .catalog-heading { flex-direction: column; align-items: flex-start; } .system-resource-grid, .system-chart-grid { grid-template-columns: 1fr; } }
+@media (max-width: 850px) { .system-health-grid, .system-dependency-grid, .system-queue-grid { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .system-monitor { padding: 28px 22px; } .system-monitor .catalog-heading { flex-direction: column; align-items: flex-start; } .system-resource-grid, .system-chart-grid, .system-health-grid, .system-dependency-grid, .system-queue-grid { grid-template-columns: 1fr; } }

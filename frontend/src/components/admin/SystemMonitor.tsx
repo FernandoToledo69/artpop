@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchSystemMetrics, SystemMetrics } from '../../services/api/admin.service';
+import { DependencyStatus, fetchMonitoringSnapshot, fetchSystemMetrics, MonitoringSnapshot, SystemMetrics } from '../../services/api/admin.service';
 
 interface MetricSample {
   capturedAt: string;
@@ -34,6 +34,28 @@ function formatDuration(seconds: number): string {
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   return days > 0 ? `${days}d ${hours}h` : `${hours}h ${minutes}min`;
+}
+
+function formatLatency(value: number | null): string {
+  return value === null ? '—' : `${value.toFixed(1).replace('.', ',')} ms`;
+}
+
+function statusLabel(status: DependencyStatus): string {
+  if (status === 'healthy') return 'Saudável';
+  return status === 'degraded' ? 'Degradado' : 'Indisponível';
+}
+
+function statusClass(status: DependencyStatus): string {
+  return `system-status-${status}`;
+}
+
+function queueLabel(name: string): string {
+  const labels: Record<string, string> = {
+    orders: 'Pedidos',
+    notifications: 'Notificações',
+    'process-images': 'Processamento de imagens',
+  };
+  return labels[name] ?? name;
 }
 
 function formatPlatform(platform: string): string {
@@ -132,14 +154,19 @@ function CpuCard({ cores, usagePercent }: { cores: number; usagePercent: number 
 
 export default function SystemMonitor() {
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [monitoring, setMonitoring] = useState<MonitoringSnapshot | null>(null);
   const [history, setHistory] = useState<MetricSample[]>([]);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
 
   const refresh = useCallback(async () => {
     try {
-      const currentMetrics = await fetchSystemMetrics();
+      const [currentMetrics, currentMonitoring] = await Promise.all([
+        fetchSystemMetrics(),
+        fetchMonitoringSnapshot(),
+      ]);
       setMetrics(currentMetrics);
+      setMonitoring(currentMonitoring);
       setHistory((current) => [...current, toSample(currentMetrics)].slice(-HISTORY_LIMIT));
       setLastUpdated(currentMetrics.capturedAt);
       setError('');
@@ -182,6 +209,78 @@ export default function SystemMonitor() {
             <ResourceCard title="Memória" usedBytes={metrics.memory.usedBytes} availableBytes={metrics.memory.availableBytes} totalBytes={metrics.memory.totalBytes} usagePercent={metrics.memory.usagePercent} />
             <ResourceCard title="Armazenamento" usedBytes={metrics.storage.usedBytes} availableBytes={metrics.storage.availableBytes} totalBytes={metrics.storage.totalBytes} usagePercent={metrics.storage.usagePercent} />
           </div>
+          {monitoring && (
+            <>
+              <div className="system-health-grid">
+                <article className="system-health-card">
+                  <div className="system-resource-heading">
+                    <h3>Disponibilidade da API</h3>
+                    <strong className="system-status-healthy">
+                      {monitoring.api.status === 'online' ? 'Online' : 'Offline'}
+                    </strong>
+                  </div>
+                  <p>Estado geral: <strong className={statusClass(monitoring.api.overallStatus)}>{statusLabel(monitoring.api.overallStatus)}</strong></p>
+                  <p>Processo ativo há {formatDuration(monitoring.api.uptimeSeconds)}</p>
+                </article>
+                <article className="system-health-card">
+                  <div className="system-resource-heading">
+                    <h3>Latência p95</h3>
+                    <strong>{formatLatency(monitoring.api.http.p95LatencyMs)}</strong>
+                  </div>
+                  <p>Janela móvel de {Math.floor(monitoring.api.http.windowSeconds / 60)} min</p>
+                  <p>{monitoring.api.http.totalRequests} requisições observadas</p>
+                </article>
+                <article className="system-health-card">
+                  <div className="system-resource-heading">
+                    <h3>Taxa de erros 5xx</h3>
+                    <strong>{formatPercent(monitoring.api.http.errorRatePercent)}</strong>
+                  </div>
+                  <p>{monitoring.api.http.serverErrors} erros em {monitoring.api.http.totalRequests} requisições</p>
+                  <p>Janela móvel de {Math.floor(monitoring.api.http.windowSeconds / 60)} min</p>
+                </article>
+              </div>
+              <section className="system-monitor-subsection" aria-label="Saúde das dependências">
+                <h3>Saúde das dependências</h3>
+                <div className="system-dependency-grid">
+                  {([
+                    ['database', 'PostgreSQL'],
+                    ['redis', 'Redis'],
+                    ['recommendations', 'Recomendações'],
+                  ] as const).map(([key, label]) => {
+                    const dependency = monitoring.dependencies[key];
+                    return (
+                      <article className="system-health-card" key={key}>
+                        <div className="system-resource-heading">
+                          <h4>{label}</h4>
+                          <strong className={statusClass(dependency.status)}>{statusLabel(dependency.status)}</strong>
+                        </div>
+                        <p>Latência: {formatLatency(dependency.latencyMs)}</p>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+              <section className="system-monitor-subsection" aria-label="Estado das filas">
+                <h3>Filas assíncronas</h3>
+                <div className="system-queue-grid">
+                  {monitoring.queues.map((queue) => (
+                    <article className="system-health-card" key={queue.name}>
+                      <div className="system-resource-heading">
+                        <h4>{queueLabel(queue.name)}</h4>
+                        <span>{queue.transport === 'redis' ? 'Redis' : 'Memória'}</span>
+                      </div>
+                      <dl>
+                        <div><dt>Pendentes</dt><dd>{queue.pending}</dd></div>
+                        <div><dt>Enfileirados</dt><dd>{queue.enqueued}</dd></div>
+                        <div><dt>Processados</dt><dd>{queue.processed}</dd></div>
+                        <div><dt>Falhas</dt><dd>{queue.failed}</dd></div>
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </>
+          )}
           <div className="system-chart-grid">
             <UsageChart label="Uso de CPU" samples={chartSamples.cpu} value={metrics.cpu.usagePercent} color="#d9573d" />
             <UsageChart label="Uso de memória" samples={chartSamples.memory} value={metrics.memory.usagePercent} color="#2d807d" />

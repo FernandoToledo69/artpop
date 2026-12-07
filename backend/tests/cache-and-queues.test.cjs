@@ -52,7 +52,7 @@ test('AsyncQueue processa tarefas em segundo plano e contabiliza retentativas', 
   await queue.waitUntilIdle();
 
   assert.deepEqual(processed, [{ id: 'job-1' }]);
-  const metrics = queue.getMetrics();
+  const metrics = await queue.getMetrics();
   assert.equal(metrics.enqueued, 1);
   assert.equal(metrics.processed, 1);
   assert.equal(metrics.failed, 0);
@@ -124,6 +124,10 @@ test('RedisRespClient comunica via protocolo RESP2 para cache e filas', async ()
           const list = lists.get(args[0]) ?? [];
           const item = list.shift();
           socket.write(item === undefined ? '$-1\r\n' : `$${Buffer.byteLength(item)}\r\n${item}\r\n`);
+        } else if (upper === 'INCR') {
+          const value = Number(store.get(args[0]) ?? 0) + 1;
+          store.set(args[0], String(value));
+          socket.write(`:${value}\r\n`);
         } else {
           socket.write('+OK\r\n');
         }
@@ -145,6 +149,8 @@ test('RedisRespClient comunica via protocolo RESP2 para cache e filas', async ()
     await client.rpush('queue:orders', JSON.stringify({ id: 'o1' }));
     assert.equal(await client.lpop('queue:orders'), JSON.stringify({ id: 'o1' }));
     assert.equal(await client.lpop('queue:orders'), null);
+    await client.incrementCounter('queue:metrics:orders:processed');
+    assert.equal(await client.getCounter('queue:metrics:orders:processed'), 1);
   } finally {
     await new Promise((resolve) => mockServer.close(resolve));
   }

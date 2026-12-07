@@ -7,11 +7,13 @@ import { corsOptions } from './config/cors';
 import { prisma } from './config/database';
 import { routes } from './routes';
 import { errorMiddleware } from './middlewares/error.middleware';
+import { collectHttpMetrics } from './utils/http-metrics';
 
 export const app = express();
 
 app.use(helmet());
 app.use(cors(corsOptions));
+app.use(collectHttpMetrics);
 app.use(express.json({ limit: '10mb' }));
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 

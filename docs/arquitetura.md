@@ -51,6 +51,12 @@ flowchart LR
 ### 5. Serviço de Recomendação (`backend/src/recommendation-service/`)
 - Processo HTTP independente na porta `3334` que recebe o produto base e a lista de candidatos via JSON, distribui o cálculo de similaridade em um pool de `Worker Threads` e devolve os IDs ranqueados ao backend.
 
+### 6. Monitoramento operacional
+- `GET /api/admin/monitoramento` apresenta disponibilidade geral, uptime da API, latência p95 e taxa de erros HTTP 5xx em janela móvel de cinco minutos.
+- A saúde do PostgreSQL, Redis e serviço de recomendações é verificada sob demanda, incluindo latência de cada dependência.
+- O painel exibe filas pendentes, enfileiradas, processadas e com falha. Com Redis, os contadores são compartilhados entre API e worker; sem Redis, são locais ao processo.
+- Métricas HTTP e uptime são mantidos em memória pela instância da API e reiniciam junto com ela; não representam histórico persistido nem SLA.
+
 ## Decisões Arquiteturais (ADRs)
 - [ADR-001](adr/adr-001-adotar-a-arquitetura-em-camadas-para-facilitar-a-modificabilidade-do-sistema.md): Arquitetura em camadas.
 - [ADR-002](adr/adr-002-adotar-transacoes-acid-e-atualizacao-condicional-atomica-na-camada-de-servico-do-checkout.md): Transações ACID e atualização atômica no checkout.

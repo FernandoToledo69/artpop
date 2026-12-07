@@ -35,9 +35,11 @@ O frontend renova o JWT automaticamente quando uma chamada protegida retorna `40
 | `GET/POST` | `/api/avaliacoes` | Pública/leitura, autenticada/escrita |
 | `GET` | `/api/recomendacoes` | Público |
 | `GET`, `PUT /:productId` | `/api/favoritos` | Usuário autenticado |
-| `GET` | `/api/admin/indicadores`, `/api/admin/pedidos`, `/api/admin/artesaos/pendentes`, `/api/admin/sistema` | Admin |
+| `GET` | `/api/admin/indicadores`, `/api/admin/pedidos`, `/api/admin/artesaos/pendentes`, `/api/admin/sistema`, `/api/admin/monitoramento` | Admin |
 | `PATCH` | `/api/admin/artesaos/:id/moderacao` | Admin |
 
 Uma especificação OpenAPI resumida pode ser consultada em `GET /api/docs`.
+
+`GET /api/admin/monitoramento` retorna o estado da API, uptime do processo, latência p95 e taxa de erros HTTP 5xx dos últimos cinco minutos, saúde e latência do PostgreSQL, Redis e serviço de recomendações, além de contadores e tamanho pendente das filas. As métricas HTTP e de uptime são locais ao processo; contadores de filas são compartilhados pelo Redis quando configurado e acumulados entre reinicializações. Sem Redis, as filas e seus contadores são locais à instância. Essas métricas não constituem histórico persistido de disponibilidade nem SLA.
 
 O frontend usa essas rotas apenas quando `NEXT_PUBLIC_API_URL` está configurada; sem ela, os services mantêm o fallback local descrito em [`fake-api.md`](./fake-api.md). O checkout revalida o estoque e grava pedido e itens em uma transação, mas o pagamento e o cálculo do frete ainda são simulados.

@@ -21,6 +21,8 @@ export interface SharedStoreClient {
   rpush(key: string, value: string): Promise<void>;
   lpop(key: string): Promise<string | null>;
   llen(key: string): Promise<number>;
+  incrementCounter(key: string): Promise<void>;
+  getCounter(key: string): Promise<number>;
   ping(): Promise<boolean>;
   clear(): Promise<void>;
   getStats(): CacheStats;
@@ -80,6 +82,7 @@ export function parseRespReply(buffer: Buffer, offset = 0): { value: unknown; ne
 export class MemoryCacheClient implements SharedStoreClient {
   private readonly store = new Map<string, CacheEntry<unknown>>();
   private readonly lists = new Map<string, string[]>();
+  private readonly counters = new Map<string, number>();
   private hits = 0;
   private misses = 0;
 
@@ -134,6 +137,14 @@ export class MemoryCacheClient implements SharedStoreClient {
     return this.lists.get(key)?.length ?? 0;
   }
 
+  async incrementCounter(key: string): Promise<void> {
+    this.counters.set(key, (this.counters.get(key) ?? 0) + 1);
+  }
+
+  async getCounter(key: string): Promise<number> {
+    return this.counters.get(key) ?? 0;
+  }
+
   async ping(): Promise<boolean> {
     return true;
   }
@@ -141,6 +152,7 @@ export class MemoryCacheClient implements SharedStoreClient {
   async clear(): Promise<void> {
     this.store.clear();
     this.lists.clear();
+    this.counters.clear();
   }
 
   getStats(): CacheStats {
@@ -273,6 +285,23 @@ export class RedisRespClient implements SharedStoreClient {
       return typeof len === 'number' ? len : 0;
     } catch {
       return this.fallback.llen(key);
+    }
+  }
+
+  async incrementCounter(key: string): Promise<void> {
+    try {
+      await this.sendCommand(['INCR', key]);
+    } catch {
+      await this.fallback.incrementCounter(key);
+    }
+  }
+
+  async getCounter(key: string): Promise<number> {
+    try {
+      const value = await this.sendCommand(['GET', key]);
+      return value === null ? 0 : Number(value);
+    } catch {
+      return this.fallback.getCounter(key);
     }
   }
 

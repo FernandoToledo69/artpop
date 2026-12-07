@@ -18,6 +18,34 @@ export interface SystemMetrics {
   memory: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
   storage: { path: string; totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
 }
+export type DependencyStatus = 'healthy' | 'degraded' | 'unhealthy';
+export interface MonitoringSnapshot {
+  capturedAt: string;
+  api: {
+    status: 'online';
+    overallStatus: DependencyStatus;
+    uptimeSeconds: number;
+    http: {
+      windowSeconds: number;
+      totalRequests: number;
+      serverErrors: number;
+      errorRatePercent: number;
+      p95LatencyMs: number | null;
+    };
+  };
+  dependencies: Record<'database' | 'redis' | 'recommendations', {
+    status: DependencyStatus;
+    latencyMs: number | null;
+  }>;
+  queues: Array<{
+    name: string;
+    transport: 'memory' | 'redis';
+    enqueued: number;
+    processed: number;
+    failed: number;
+    pending: number;
+  }>;
+}
 export interface PendingArtisan {
   id: string;
   name: string;
@@ -63,6 +91,11 @@ export async function fetchPendingArtisans(): Promise<PendingArtisan[]> {
 export async function fetchSystemMetrics(): Promise<SystemMetrics> {
   if (!isApiConfigured()) throw new Error('Configure NEXT_PUBLIC_API_URL para monitorar os recursos do servidor.');
   return apiFetch<SystemMetrics>('/api/admin/recursos');
+}
+
+export async function fetchMonitoringSnapshot(): Promise<MonitoringSnapshot> {
+  if (!isApiConfigured()) throw new Error('Configure NEXT_PUBLIC_API_URL para monitorar a disponibilidade e as filas.');
+  return apiFetch<MonitoringSnapshot>('/api/admin/monitoramento');
 }
 
 export async function moderateArtisan(

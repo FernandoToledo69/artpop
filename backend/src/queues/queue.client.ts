@@ -51,15 +51,16 @@ export class AsyncQueue<T> {
       attempts: 0,
       enqueuedAt: Date.now(),
     };
-    this.enqueuedCount += 1;
-
     if (this.usesRedis) {
-      void cacheClient.rpush(this.redisKey, JSON.stringify(job)).catch((error) => {
-        logger.error('Falha ao enfileirar job no Redis', { queue: this.name, error: String(error) });
-      });
+      void cacheClient.rpush(this.redisKey, JSON.stringify(job))
+        .then(() => this.recordRedisCounter('enqueued'))
+        .catch((error) => {
+          logger.error('Falha ao enfileirar job no Redis', { queue: this.name, error: String(error) });
+        });
       return job;
     }
 
+    this.enqueuedCount += 1;
     this.items.push(job);
     this.schedule();
     return job;
@@ -70,7 +71,6 @@ export class AsyncQueue<T> {
     this.consumerTimer = setInterval(() => {
       void this.consumeFromRedis();
     }, pollIntervalMs);
-    this.consumerTimer.unref();
   }
 
   stopConsumer(): void {
@@ -96,15 +96,39 @@ export class AsyncQueue<T> {
     }
   }
 
-  getMetrics(): QueueMetrics {
+  async getMetrics(): Promise<QueueMetrics> {
+    if (this.usesRedis) {
+      const [pending, enqueued, processed, failed] = await Promise.all([
+        cacheClient.llen(this.redisKey),
+        cacheClient.getCounter(this.counterKey('enqueued')),
+        cacheClient.getCounter(this.counterKey('processed')),
+        cacheClient.getCounter(this.counterKey('failed')),
+      ]);
+      return { name: this.name, transport: 'redis', enqueued, processed, failed, pending };
+    }
+
     return {
       name: this.name,
-      transport: this.usesRedis ? 'redis' : 'memory',
+      transport: 'memory',
       enqueued: this.enqueuedCount,
       processed: this.processedCount,
       failed: this.failedCount,
       pending: this.items.length,
     };
+  }
+
+  private counterKey(metric: 'enqueued' | 'processed' | 'failed'): string {
+    return `queue:metrics:${this.name}:${metric}`;
+  }
+
+  private recordRedisCounter(metric: 'enqueued' | 'processed' | 'failed'): void {
+    void cacheClient.incrementCounter(this.counterKey(metric)).catch((error) => {
+      logger.error('Falha ao atualizar métricas da fila', {
+        queue: this.name,
+        metric,
+        error: String(error),
+      });
+    });
   }
 
   waitUntilIdle(): Promise<void> {
@@ -146,11 +170,19 @@ export class AsyncQueue<T> {
       try {
         job.attempts += 1;
         await this.handler(job.payload);
-        this.processedCount += 1;
+        if (this.usesRedis) {
+          this.recordRedisCounter('processed');
+        } else {
+          this.processedCount += 1;
+        }
         return;
       } catch (error) {
         if (job.attempts > queueConfig.maxRetries) {
-          this.failedCount += 1;
+          if (this.usesRedis) {
+            this.recordRedisCounter('failed');
+          } else {
+            this.failedCount += 1;
+          }
           logger.error('Job falhou após retentativas', {
             queue: this.name,
             jobId: job.id,

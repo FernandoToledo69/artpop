@@ -8,6 +8,8 @@ import { artesoesService } from '../services/artesoes.service';
 import { pedidosService } from '../services/pedidos.service';
 import { artisanModerationSchema } from '../validators/usuario.schema';
 import { getSystemMetrics } from '../utils/system-metrics';
+import { httpMetricsCollector } from '../utils/http-metrics';
+import { getDependencyHealth } from '../services/monitoring.service';
 
 export const adminController = {
   async indicadores(_req: Request, res: Response, next: NextFunction) {
@@ -26,16 +28,52 @@ export const adminController = {
     }
   },
 
-  sistema(_req: Request, res: Response) {
-    res.json({
-      cache: getCacheStats(),
-      queues: [
+  async sistema(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const queues = await Promise.all([
         orderQueue.getMetrics(),
         notificationQueue.getMetrics(),
         imageProcessingQueue.getMetrics(),
-      ],
-      recentNotifications: getRecentNotifications(),
-    });
+      ]);
+      res.json({
+        cache: getCacheStats(),
+        queues,
+        recentNotifications: getRecentNotifications(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  async monitoramento(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const [dependencies, queues] = await Promise.all([
+        getDependencyHealth(),
+        Promise.all([
+          orderQueue.getMetrics(),
+          notificationQueue.getMetrics(),
+          imageProcessingQueue.getMetrics(),
+        ]),
+      ]);
+      const dependencyStatuses = Object.values(dependencies).map(({ status }) => status);
+      const overallStatus = dependencies.database.status === 'unhealthy'
+        ? 'unhealthy'
+        : dependencyStatuses.every((status) => status === 'healthy') ? 'healthy' : 'degraded';
+
+      res.json({
+        capturedAt: new Date().toISOString(),
+        api: {
+          status: 'online',
+          overallStatus,
+          uptimeSeconds: process.uptime(),
+          http: httpMetricsCollector.getMetrics(),
+        },
+        dependencies,
+        queues,
+      });
+    } catch (error) {
+      next(error);
+    }
   },
 
   async recursos(_req: Request, res: Response, next: NextFunction) {

@@ -48,5 +48,6 @@ export const swaggerDocument = {
     '/admin/pedidos': { get: { summary: 'Listar pedidos para administração', responses: { 200: { description: 'Pedidos' } } } },
     '/admin/sistema': { get: { summary: 'Métricas de cache e filas assíncronas', responses: { 200: { description: 'Estado de cache e filas' } } } },
     '/admin/recursos': { get: { summary: 'Uso de CPU, memória e armazenamento do servidor', responses: { 200: { description: 'Métricas atuais do sistema operacional' } } } },
+    '/admin/monitoramento': { get: { summary: 'Disponibilidade, latência, erros, dependências e filas', responses: { 200: { description: 'Estado operacional da aplicação' } } } },
   },
 };
