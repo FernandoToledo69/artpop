@@ -13,5 +13,5 @@ export default function LoginForm() {
 		try { await login(email, password); window.location.href = '/'; } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível entrar.'); }
 	}
 
-	return <form className="payment-fields" onSubmit={handleSubmit}><label className="field field-wide">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label className="field field-wide">Senha<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{error && <p className="error">{error}</p>}<button type="submit">Entrar</button><small>Demo: admin@artpop.local / admin123 ou ana.lima@email.com / 123456</small></form>;
+	return <form className="payment-fields" onSubmit={handleSubmit}><label className="field field-wide">E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label className="field field-wide">Senha<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{error && <p className="error">{error}</p>}<button type="submit">Entrar</button><small>Demo: admin@artpop.local / 123456 ou ana.lima@email.com / 123456</small></form>;
 }
