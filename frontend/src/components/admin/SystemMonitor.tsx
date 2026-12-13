@@ -153,6 +153,61 @@ function CpuCard({ cores, usagePercent }: { cores: number; usagePercent: number 
   );
 }
 
+function ContainerMemoryCard({ metrics }: { metrics: SystemMetrics['containerMemory'] }) {
+  const currentBytes = metrics.currentBytes ?? 0;
+  const limitBytes = metrics.limitBytes;
+  const usagePercent = metrics.usagePercent;
+  const hasLimit = limitBytes !== null && usagePercent !== null;
+  const warning = metrics.usagePercent !== null && metrics.usagePercent >= 85;
+  return (
+    <article className="system-health-card">
+      <div className="system-resource-heading">
+        <h3>Memória do container</h3>
+        <strong className={warning || metrics.events.oomKill > 0 ? 'system-status-unhealthy' : 'system-status-healthy'}>
+          {metrics.supported ? (warning ? 'Pressão alta' : 'Monitorada') : 'Indisponível'}
+        </strong>
+      </div>
+      {metrics.supported ? (
+        <>
+          {hasLimit && limitBytes !== null && usagePercent !== null && (
+            <>
+              <p>{formatBytes(currentBytes)} de {formatBytes(limitBytes)} usados · {formatPercent(usagePercent)}</p>
+              <div className="system-resource-track" role="progressbar" aria-label="Memória do container usada" aria-valuenow={Math.round(usagePercent)} aria-valuemin={0} aria-valuemax={100}>
+                <span style={{ width: `${Math.min(100, Math.max(0, usagePercent))}%` }} />
+              </div>
+            </>
+          )}
+          {!hasLimit && <p>Uso atual: {formatBytes(currentBytes)} · sem limite cgroup informado.</p>}
+          <dl>
+            <div><dt>Pressão alta (high)</dt><dd>{metrics.events.high}</dd></div>
+            <div><dt>Eventos OOM</dt><dd>{metrics.events.oom}</dd></div>
+            <div><dt>Encerramentos OOM</dt><dd>{metrics.events.oomKill}</dd></div>
+            <div><dt>Limite atingido</dt><dd>{metrics.events.max}</dd></div>
+          </dl>
+        </>
+      ) : (
+        <p>{metrics.reason ?? 'O container não disponibilizou métricas cgroup v2.'}</p>
+      )}
+    </article>
+  );
+}
+
+function ProcessMemoryCard({ metrics }: { metrics: SystemMetrics['processMemory'] }) {
+  return (
+    <article className="system-health-card">
+      <div className="system-resource-heading">
+        <h3>Processo Node.js</h3>
+        <strong>{formatBytes(metrics.rssBytes)} RSS</strong>
+      </div>
+      <dl>
+        <div><dt>Heap usado / total</dt><dd>{formatBytes(metrics.heapUsedBytes)} / {formatBytes(metrics.heapTotalBytes)}</dd></div>
+        <div><dt>Memória externa</dt><dd>{formatBytes(metrics.externalBytes)}</dd></div>
+        <div><dt>Buffers</dt><dd>{formatBytes(metrics.arrayBuffersBytes)}</dd></div>
+      </dl>
+    </article>
+  );
+}
+
 export default function SystemMonitor() {
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
   const [monitoring, setMonitoring] = useState<MonitoringSnapshot | null>(null);
@@ -224,6 +279,13 @@ export default function SystemMonitor() {
             <ResourceCard title="Memória" usedBytes={metrics.memory.usedBytes} availableBytes={metrics.memory.availableBytes} totalBytes={metrics.memory.totalBytes} usagePercent={metrics.memory.usagePercent} />
             <ResourceCard title="Armazenamento" usedBytes={metrics.storage.usedBytes} availableBytes={metrics.storage.availableBytes} totalBytes={metrics.storage.totalBytes} usagePercent={metrics.storage.usagePercent} />
           </div>
+          <section className="system-monitor-subsection" aria-label="Memória do container e do processo">
+            <h3>Memória e eventos de OOM</h3>
+            <div className="system-health-grid">
+              <ContainerMemoryCard metrics={metrics.containerMemory} />
+              <ProcessMemoryCard metrics={metrics.processMemory} />
+            </div>
+          </section>
           {monitoring && (
             <>
               <div className="system-health-grid">

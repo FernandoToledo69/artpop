@@ -1,6 +1,8 @@
 services:
   postgres:
     image: postgres:16-alpine
+    mem_limit: 512m
+    mem_reservation: 128m
     environment:
       POSTGRES_DB: artpop
       POSTGRES_USER: postgres
@@ -17,6 +19,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    mem_limit: 128m
+    mem_reservation: 32m
     ports:
       - "6379:6379"
     healthcheck:
@@ -32,6 +36,9 @@ services:
     environment:
       RECOMMENDATION_HOST: 0.0.0.0
       RECOMMENDATION_PORT: 3334
+      NODE_OPTIONS: --max-old-space-size=256
+    mem_limit: 1280m
+    mem_reservation: 256m
     ports:
       - "3334:3334"
 
@@ -46,6 +53,9 @@ services:
       CORS_ORIGIN: http://localhost:3000
       RECOMMENDATION_SERVICE_URL: http://recommendation-service:3334
       REDIS_URL: redis://redis:6379
+      NODE_OPTIONS: --max-old-space-size=320
+    mem_limit: 512m
+    mem_reservation: 192m
     ports:
       - "3333:3333"
     depends_on:
@@ -63,6 +73,9 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/artpop?schema=public
       REDIS_URL: redis://redis:6379
+      NODE_OPTIONS: --max-old-space-size=256
+    mem_limit: 384m
+    mem_reservation: 128m
     depends_on:
       postgres:
         condition: service_healthy

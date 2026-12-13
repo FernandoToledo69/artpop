@@ -3,6 +3,7 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http
 import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
 import { closeRecommendationWorkers, getWorkerCount, rankRecommendations, scoreRecommendations } from './scoring';
+import { startContainerMemoryMonitor } from '../utils/system-metrics';
 
 const productSchema = z.object({
   id: z.string().min(1),
@@ -79,13 +80,16 @@ export function createRecommendationServer(): Server {
 export function startRecommendationService(port = Number(process.env.RECOMMENDATION_PORT ?? 3334)): Promise<Server> {
   const server = createRecommendationServer();
   const host = process.env.RECOMMENDATION_HOST ?? '0.0.0.0';
+  let stopMemoryMonitor: (() => void) | undefined;
   server.once('close', () => {
+    stopMemoryMonitor?.();
     void closeRecommendationWorkers();
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => {
       server.removeListener('error', reject);
+      stopMemoryMonitor = startContainerMemoryMonitor('recommendation-service');
       resolve(server);
     });
   });

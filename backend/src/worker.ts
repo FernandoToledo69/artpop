@@ -5,9 +5,11 @@ import { startIndicatorsJob, stopIndicatorsJob } from './jobs/updateIndicators.j
 import { notificationQueue } from './queues/notification.queue';
 import { orderQueue } from './queues/order.queue';
 import { logger } from './utils/logger';
+import { startContainerMemoryMonitor } from './utils/system-metrics';
 
 async function startWorker() {
   await prisma.$connect();
+  const stopMemoryMonitor = startContainerMemoryMonitor('worker');
   orderQueue.startConsumer();
   notificationQueue.startConsumer();
   imageProcessingQueue.startConsumer();
@@ -15,6 +17,7 @@ async function startWorker() {
   logger.info('Artpop worker consumidor independente iniciado');
 
   const shutdown = async () => {
+    stopMemoryMonitor();
     orderQueue.stopConsumer();
     notificationQueue.stopConsumer();
     imageProcessingQueue.stopConsumer();

@@ -386,6 +386,7 @@ Os documentos de apoio ao desenvolvimento estão disponíveis no Google Docs e f
 | --- | --- |
 | [Fake API e integração](docs/fake-api.md) | Fallback local, fluxos integrados ao backend e funcionalidades ainda simuladas. |
 | [Estruturas de dados e algoritmos](docs/analise-estruturas-algoritmos.md) | Implementações próprias de AED, aplicação na vitrine e no monitor, complexidade e testes. |
+| [Monitoramento e limites de memória](docs/monitoramento-memoria.md) | Métricas de cgroup/processo, eventos OOM, limites Compose e comandos para conferência. |
 
 | Documento | Descrição | Link |
 | --- | --- | --- |

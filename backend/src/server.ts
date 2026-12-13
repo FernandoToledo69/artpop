@@ -5,9 +5,11 @@ import { prisma } from './config/database';
 import { env } from './config/env';
 import { startIndicatorsJob, stopIndicatorsJob } from './jobs/updateIndicators.job';
 import { logger } from './utils/logger';
+import { startContainerMemoryMonitor } from './utils/system-metrics';
 
 async function start() {
   await prisma.$connect();
+  const stopMemoryMonitor = startContainerMemoryMonitor('backend');
   if (!cacheConfig.redisUrl) {
     startIndicatorsJob();
   }
@@ -16,6 +18,7 @@ async function start() {
   });
 
   const shutdown = () => {
+    stopMemoryMonitor();
     stopIndicatorsJob();
     server.close(async () => {
       await prisma.$disconnect();

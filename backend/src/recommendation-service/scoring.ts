@@ -59,7 +59,12 @@ async function scoreInWorker(
 ): Promise<ScoredRecommendation[]> {
   let slot = workerSlots[slotIndex];
   if (!slot || slot.failed) {
-    const worker = new Worker(join(__dirname, 'scoring.worker.js'));
+    const worker = new Worker(join(__dirname, 'scoring.worker.js'), {
+      resourceLimits: {
+        maxOldGenerationSizeMb: 128,
+        maxYoungGenerationSizeMb: 32,
+      },
+    });
     slot = { worker, failed: false };
     workerSlots[slotIndex] = slot;
     worker.on('message', ({ id, recommendations }: {

@@ -55,6 +55,8 @@ flowchart LR
 - `GET /api/admin/monitoramento` apresenta disponibilidade geral, uptime da API, latência p95 e taxa de erros HTTP 5xx em janela móvel de cinco minutos.
 - A saúde do PostgreSQL, Redis e serviço de recomendações é verificada sob demanda, incluindo latência de cada dependência.
 - O painel exibe filas pendentes, enfileiradas, processadas e com falha. Com Redis, os contadores são compartilhados entre API e worker; sem Redis, são locais ao processo.
+- `GET /api/admin/recursos` também informa RSS/heap do Node.js e, em Linux com cgroup v2, memória/limite e contadores OOM do container da API. API, worker e serviço de recomendações registram alertas de memória alta e novos eventos OOM a cada amostra de 10 segundos.
+- O `docker-compose.yml` limita memória dos serviços; esses limites protegem o host contra consumo ilimitado, mas um container que excede sua cota ainda pode ser encerrado. Consulte [Monitoramento e limites de memória](monitoramento-memoria.md) para os valores e comandos de conferência.
 - Métricas HTTP e uptime são mantidos em memória pela instância da API e reiniciam junto com ela; não representam histórico persistido nem SLA.
 
 ## Decisões Arquiteturais (ADRs)

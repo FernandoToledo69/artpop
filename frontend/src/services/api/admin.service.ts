@@ -16,6 +16,21 @@ export interface SystemMetrics {
   };
   cpu: { usagePercent: number; cores: number };
   memory: { totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
+  containerMemory: {
+    supported: boolean;
+    reason?: string;
+    currentBytes: number | null;
+    limitBytes: number | null;
+    usagePercent: number | null;
+    events: { high: number; max: number; oom: number; oomKill: number };
+  };
+  processMemory: {
+    rssBytes: number;
+    heapUsedBytes: number;
+    heapTotalBytes: number;
+    externalBytes: number;
+    arrayBuffersBytes: number;
+  };
   storage: { path: string; totalBytes: number; usedBytes: number; availableBytes: number; usagePercent: number };
 }
 export type DependencyStatus = 'healthy' | 'degraded' | 'unhealthy';
