@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { fetchCatalogProducts, isProductOwner } from '../../services/api/produtos.service';
 import { getCurrentUser } from '../../services/api/auth.service';
 import { Product } from '../../types/produto';
+import { sequentialSearch } from '../../lib/aed/algorithms';
 import { demoProducts } from '../../mocks/products';
 import { addProductToCart } from '../../services/api/carrinho.service';
 import ShippingCalculator from '../carrinho/ShippingCalculator';
@@ -47,7 +48,8 @@ export default function ProductDetail({ productId }: { productId: string }) {
     setRecommendationError(false);
     fetchCatalogProducts().then((products) => {
       if (!active) return;
-      const foundProduct = products.find((item) => item.id === productId);
+      const productIndex = sequentialSearch(products, productId, (product, id) => product.id.localeCompare(id));
+      const foundProduct = productIndex < 0 ? undefined : products[productIndex];
       setProduct(foundProduct ?? null);
       setIsLoadingProduct(false);
       if (!foundProduct) return;

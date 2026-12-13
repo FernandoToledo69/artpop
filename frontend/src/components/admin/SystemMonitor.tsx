@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DependencyStatus, fetchMonitoringSnapshot, fetchSystemMetrics, MonitoringSnapshot, SystemMetrics } from '../../services/api/admin.service';
+import { BinarySearchTree, CircularQueue } from '../../lib/aed/data-structures';
 
 interface MetricSample {
   capturedAt: string;
@@ -158,6 +159,19 @@ export default function SystemMonitor() {
   const [history, setHistory] = useState<MetricSample[]>([]);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
+  const historyBuffer = useMemo(() => new CircularQueue<MetricSample>(HISTORY_LIMIT), []);
+  const medianCpu = useMemo(() => {
+    if (history.length === 0) return null;
+    const readings = new BinarySearchTree<MetricSample, MetricSample>(
+      (first, second) => first.cpu - second.cpu || first.capturedAt.localeCompare(second.capturedAt),
+    );
+    for (const sample of history) readings.insert(sample, sample);
+    const ordered = readings.inOrder().map((entry) => entry.value.cpu);
+    const middle = Math.floor(ordered.length / 2);
+    return ordered.length % 2 === 0
+      ? (ordered[middle - 1] + ordered[middle]) / 2
+      : ordered[middle];
+  }, [history]);
 
   const refresh = useCallback(async () => {
     try {
@@ -167,13 +181,14 @@ export default function SystemMonitor() {
       ]);
       setMetrics(currentMetrics);
       setMonitoring(currentMonitoring);
-      setHistory((current) => [...current, toSample(currentMetrics)].slice(-HISTORY_LIMIT));
+      historyBuffer.enqueue(toSample(currentMetrics));
+      setHistory(historyBuffer.toArray());
       setLastUpdated(currentMetrics.capturedAt);
       setError('');
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Não foi possível carregar as métricas do servidor.');
     }
-  }, []);
+  }, [historyBuffer]);
 
   useEffect(() => {
     void refresh();
@@ -287,6 +302,7 @@ export default function SystemMonitor() {
             <UsageChart label="Uso de armazenamento" samples={chartSamples.storage} value={metrics.storage.usagePercent} color="#d3a728" />
           </div>
           <p className="system-monitor-footnote">
+            {medianCpu !== null && <>Mediana de CPU nas últimas {history.length} leituras: {formatPercent(medianCpu)}. · </>}
             {metrics.storage.path && <>Armazenamento do volume da aplicação ({metrics.storage.path}). · </>}
             {lastUpdated && <>Última leitura: {new Date(lastUpdated).toLocaleTimeString('pt-BR')}</>}
             {history.length < 2 && ' A leitura de CPU será refinada na próxima atualização.'}

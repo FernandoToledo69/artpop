@@ -5,11 +5,20 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchCatalogProducts } from '../../services/api/produtos.service';
 import { Product } from '../../types/produto';
 import { demoProducts } from '../../mocks/products';
+import { HashTable } from '../../lib/aed/data-structures';
+import { mergeSort, SearchAlgorithm, SortAlgorithm } from '../../lib/aed/algorithms';
 import { fetchFavoriteIds, toggleFavoriteOnServer } from '../../services/api/favoritos.service';
 import LoadingState from '../feedback/LoadingState';
 import ErrorState from '../feedback/ErrorState';
 import ProductCard from '../produto/ProductCard';
-import { filterProductsByMunicipality, municipalities, sortProductsByOrder } from './marketplace-filters';
+import {
+  filterProductsByMunicipality,
+  municipalities,
+  searchAlgorithms,
+  searchProductsByQuery,
+  sortProductsByOrder,
+  sortingAlgorithms,
+} from './marketplace-filters';
 
 export { demoProducts } from '../../mocks/products';
 
@@ -21,7 +30,9 @@ export default function MarketplaceProducts() {
   const [category, setCategory] = useState('all');
   const [technique, setTechnique] = useState('Todas as técnicas');
   const [query, setQuery] = useState('');
+  const [searchAlgorithm, setSearchAlgorithm] = useState<SearchAlgorithm>('sequential');
   const [sortOrder, setSortOrder] = useState('relevance');
+  const [sortAlgorithm, setSortAlgorithm] = useState<SortAlgorithm>('merge');
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -41,19 +52,22 @@ export default function MarketplaceProducts() {
     void toggleFavoriteOnServer(productId).then(setFavoriteIds);
   }
 
-  const techniques = useMemo(() => ['Todas as técnicas', ...Array.from(new Set(products.map((product) => product.technique))).sort()], [products]);
+  const techniques = useMemo(() => {
+    const uniqueTechniques = new HashTable<true>();
+    for (const product of products) uniqueTechniques.set(product.technique, true);
+    return ['Todas as técnicas', ...mergeSort(uniqueTechniques.keys(), (first, second) => first.localeCompare(second, 'pt-BR'))];
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR');
     const municipalityProducts = filterProductsByMunicipality(products, municipality);
     const matchingProducts = municipalityProducts.filter((product) => {
       const matchesCategory = category === 'all' || product.category === category;
       const matchesTechnique = technique === 'Todas as técnicas' || product.technique === technique;
-      const matchesQuery = !normalizedQuery || [product.title, product.technique, product.artisanCity].join(' ').toLocaleLowerCase('pt-BR').includes(normalizedQuery);
-      return matchesCategory && matchesTechnique && matchesQuery;
+      return matchesCategory && matchesTechnique;
     });
-    return sortProductsByOrder(matchingProducts, sortOrder);
-  }, [category, municipality, products, query, sortOrder, technique]);
+    const searchedProducts = searchProductsByQuery(matchingProducts, query, searchAlgorithm);
+    return sortProductsByOrder(searchedProducts, sortOrder, sortAlgorithm);
+  }, [category, municipality, products, query, searchAlgorithm, sortAlgorithm, sortOrder, technique]);
 
   const isFiltering = query.trim() !== '' || municipality !== 'Todos os municípios' || category !== 'all' || technique !== 'Todas as técnicas';
 
@@ -64,7 +78,56 @@ export default function MarketplaceProducts() {
       )}
       <section className="marketplace-section" aria-labelledby="marketplace-title">
         <div className="marketplace-heading"><div><p className="eyebrow">VITRINE DE OBRAS</p><h2 id="marketplace-title">Encontre arte perto de você</h2><p>Explore criações autorais e encontre uma peça com a sua história.</p></div><a className="catalog-action" href="/painel-artesao/anunciar">Anunciar obra</a></div>
-        <div className="marketplace-filters"><label>Município<select value={municipality} onChange={(event) => setMunicipality(event.target.value)}>{municipalities.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label>Categoria<select value={category} onChange={(event) => setCategory(event.target.value)}>{Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Técnica<select value={technique} onChange={(event) => setTechnique(event.target.value)}>{techniques.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label>Ordenar resultados<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Ordenar resultados"><option value="relevance">Mais recentes</option><option value="oldest">Mais antigas</option><option value="price-asc">Menor valor para o maior</option><option value="price-desc">Maior preço</option><option value="title-asc">Ordem alfabética</option></select></label></div>
+        <div className="marketplace-filters">
+          <label>Município
+            <select value={municipality} onChange={(event) => setMunicipality(event.target.value)}>
+              {municipalities.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label>Categoria
+            <select value={category} onChange={(event) => setCategory(event.target.value)}>
+              {Object.entries(categories).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label>Técnica
+            <select value={technique} onChange={(event) => setTechnique(event.target.value)}>
+              {techniques.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </label>
+          <label>Busca
+            <select
+              value={searchAlgorithm}
+              onChange={(event) => {
+                const selectedAlgorithm = searchAlgorithms.find((algorithm) => algorithm.value === event.target.value);
+                if (selectedAlgorithm) setSearchAlgorithm(selectedAlgorithm.value);
+              }}
+              aria-label="Algoritmo de busca"
+            >
+              {searchAlgorithms.map((algorithm) => <option key={algorithm.value} value={algorithm.value}>{algorithm.label}</option>)}
+            </select>
+          </label>
+          <label>Ordenar resultados
+            <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} aria-label="Ordenar resultados">
+              <option value="relevance">Mais recentes</option>
+              <option value="oldest">Mais antigas</option>
+              <option value="price-asc">Menor valor para o maior</option>
+              <option value="price-desc">Maior preço</option>
+              <option value="title-asc">Ordem alfabética</option>
+            </select>
+          </label>
+          <label>Algoritmo AED
+            <select
+              value={sortAlgorithm}
+              onChange={(event) => {
+                const selectedAlgorithm = sortingAlgorithms.find((algorithm) => algorithm.value === event.target.value);
+                if (selectedAlgorithm) setSortAlgorithm(selectedAlgorithm.value);
+              }}
+              aria-label="Algoritmo de ordenação da vitrine"
+            >
+              {sortingAlgorithms.map((algorithm) => <option key={algorithm.value} value={algorithm.value}>{algorithm.label}</option>)}
+            </select>
+          </label>
+        </div>
         {isLoading ? <LoadingState message="Carregando obras..." /> : loadError ? <ErrorState message={loadError} /> : <><p className="marketplace-result" aria-live="polite"><strong>{filteredProducts.length}</strong> {filteredProducts.length === 1 ? 'obra encontrada' : 'obras encontradas'}{municipality !== 'Todos os municípios' && <> em <strong>{municipality}</strong></>}</p>
         {filteredProducts.length === 0 ? (
           <div className="catalog-empty">
